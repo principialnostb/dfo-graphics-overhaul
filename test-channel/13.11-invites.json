@@ -1,0 +1,37 @@
+[
+  {
+    "hash": "1e1e33ecc6f2f45e0091163ba8d818cc9644a8860266a4b0e1c7f86839cd6f28",
+    "label": "Owner"
+  },
+  {
+    "hash": "f088a1df0874fc366c641cf16dcffeed67436d74e032d5c0da887e997c7e5e15",
+    "label": "123",
+    "revoked": true
+  },
+  {
+    "hash": "afc54aee09751ddeb0cd28557f9459874e3bc2043be5fe59633f6d00d4274448",
+    "label": "Test1",
+    "revoked": true
+  },
+  {
+    "hash": "9e45b4e551ca949ad1e4281b91f770d9da448108c80c611f461c5b68490a1912",
+    "label": "23213",
+    "revoked": true
+  },
+  {
+    "hash": "d54707fde1280b2585d5b1e85f3cea9d7b20bfb214dd0b1081f8c24d55483298",
+    "label": "Darya Tah"
+  },
+  {
+    "hash": "216fdddd89eaa98c1c8ca2c681f5fb63c348d525129cf725a1fa1dd5da79f762",
+    "label": "Dmitry Tkach"
+  },
+  {
+    "hash": "c4dfddbf03c1d80d44b654ce6d62406a4db1befe4ca072b8ffbf27eae435e844",
+    "label": "Lattymoy"
+  },
+  {
+    "hash": "dd0f46e76a5a408a69ec47a760b318838373196f8545a221e7c06916f6436cca",
+    "label": "Daniil Ribal"
+  }
+]
