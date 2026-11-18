@@ -1,0 +1,21 @@
+[
+  {
+    "hash": "1e1e33ecc6f2f45e0091163ba8d818cc9644a8860266a4b0e1c7f86839cd6f28",
+    "label": "Owner"
+  },
+  {
+    "hash": "f088a1df0874fc366c641cf16dcffeed67436d74e032d5c0da887e997c7e5e15",
+    "label": "123",
+    "revoked": true
+  },
+  {
+    "hash": "afc54aee09751ddeb0cd28557f9459874e3bc2043be5fe59633f6d00d4274448",
+    "label": "Test1",
+    "revoked": true
+  },
+  {
+    "hash": "9e45b4e551ca949ad1e4281b91f770d9da448108c80c611f461c5b68490a1912",
+    "label": "23213",
+    "revoked": true
+  }
+]
