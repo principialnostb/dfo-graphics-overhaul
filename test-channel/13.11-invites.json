@@ -1,0 +1,11 @@
+[
+  {
+    "hash": "1e1e33ecc6f2f45e0091163ba8d818cc9644a8860266a4b0e1c7f86839cd6f28",
+    "label": "Owner"
+  },
+  {
+    "hash": "f088a1df0874fc366c641cf16dcffeed67436d74e032d5c0da887e997c7e5e15",
+    "label": "123",
+    "revoked": true
+  }
+]
