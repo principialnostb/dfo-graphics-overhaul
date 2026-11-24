@@ -1,0 +1,29 @@
+[
+  {
+    "name": "LOGO-CENTRE-FILM-UNSHIFTED",
+    "file": "src/ui/intro/introScreen.js",
+    "old": ".intro-title .brand-logo{display:block;width:100%;height:auto}",
+    "new": ".intro-title .brand-logo{display:block;width:100%;height:auto;transform:translateX(-10%)}",
+    "tests": [
+      "test/ui/brand.test.js"
+    ]
+  },
+  {
+    "name": "LOGO-CENTRE-DOOR-BY-ANOTHER",
+    "file": "src/ui/enhanced/enhancedStyle.js",
+    "old": ".brand-logo { display: block; width: 100%; height: auto; object-fit: contain;\n  image-rendering: auto; }",
+    "new": ".brand-logo { display: block; width: 100%; height: auto; object-fit: contain;\n  image-rendering: auto; transform: translateX(-16%); }",
+    "tests": [
+      "test/ui/brand.test.js"
+    ]
+  },
+  {
+    "name": "LOGO-CENTRE-SHIFT-NOT-MEASURED",
+    "file": "src/ui/brandMark.js",
+    "old": "  image.width = 2103;",
+    "new": "  image.width = 1232;",
+    "tests": [
+      "test/ui/brand.test.js"
+    ]
+  }
+]
