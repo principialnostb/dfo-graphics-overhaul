@@ -1,0 +1,11 @@
+[
+  {
+    "name": "EMPTY-PART-the-skin-drawn-under-the-cuff",
+    "file": "src/formats/morrowind/mwItemMap.js",
+    "old": "      notes.push(`${rec.id}: ${row.name} names no body part`);\n      claim(ref.part, prio, null);\n      continue;",
+    "new": "      notes.push(`${rec.id}: ${row.name} names no body part`);\n      continue;",
+    "tests": [
+      "test/formats/morrowind/fparm.test.js"
+    ]
+  }
+]
