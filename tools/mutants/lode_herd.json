@@ -1,0 +1,82 @@
+[
+  {
+    "name": "LODEHERD-read-picks",
+    "file": "server-account/src/motherlodes.js",
+    "old": "  if (!clock) return [];\n",
+    "new": "",
+    "tests": [
+      "test/server/lode_herd.test.js"
+    ],
+    "note": "every read before the day is kept runs the pick's scan"
+  },
+  {
+    "name": "LODEHERD-spacing-dropped",
+    "file": "server-account/src/cron.js",
+    "old": "      if (!kept && Math.floor((ctx.nowS % 86400) / 60) % LODE_CLOCK_EVERY_MIN !== 0) return 0;\n",
+    "new": "",
+    "tests": [
+      "test/server/lode_herd.test.js"
+    ],
+    "note": "the clock tries the scan every minute into a busy database"
+  },
+  {
+    "name": "LODEHERD-job-as-read",
+    "file": "server-account/src/cron.js",
+    "old": "      const lodes = await motherlodesOf(ctx, day, { clock: true }); // only the clock picks the day",
+    "new": "      const lodes = await motherlodesOf(ctx, day); // only the clock picks the day",
+    "tests": [
+      "test/server/lode_herd.test.js"
+    ],
+    "note": "the minute's job never picks"
+  },
+  {
+    "name": "HUNTLEAN-rate-back",
+    "file": "server-account/src/hunts.js",
+    "old": "  if (!renownCharacterOk(body?.character)) return { error: 'hunt-character' };\n  return { ok: true,",
+    "new": "  if (!renownCharacterOk(body?.character)) return { error: 'hunt-character' };\n  if (await overRate(ctx, `hunt:${player.id}`, HUNT_OPS_HOUR, 3600)) return { error: 'hunt-rate' };\n  return { ok: true,",
+    "tests": [
+      "test/server/lode_herd.test.js"
+    ],
+    "note": "a rate window written on the primary at every page's poll of the hunt"
+  },
+  {
+    "name": "HUNTLEAN-replica-dropped",
+    "file": "server-account/src/service.js",
+    "old": "  ['/v1/hunt/state', 'POST'], // HUNT-LEAN: a character's hunt - reads and nothing else (hunts.js huntState)",
+    "new": "  // HUNT-LEAN: a character's hunt - reads and nothing else (hunts.js huntState)",
+    "tests": [
+      "test/server/lode_herd.test.js"
+    ],
+    "note": "the hunt's reads on the primary"
+  },
+  {
+    "name": "HUNTLEAN-bookmark-dropped",
+    "file": "src/net/accountClient.js",
+    "old": "  ['/v1/hunt/state', 'POST'],   // HUNT-LEAN",
+    "new": "  // HUNT-LEAN",
+    "tests": [
+      "test/server/lode_herd.test.js"
+    ],
+    "note": "the page carries no bookmark on the hunt's read"
+  },
+  {
+    "name": "HUNTLEAN-busy-dropped",
+    "file": "src/net/busyLaw.js",
+    "old": "  ['/v1/hunt/state', 'POST'], // HUNT-LEAN: a character's hunt, asked on the hunt book's clock (net/huntBook.js)",
+    "new": "  // HUNT-LEAN: a character's hunt, asked on the hunt book's clock (net/huntBook.js)",
+    "tests": [
+      "test/server/lode_herd.test.js"
+    ],
+    "note": "the hunt asked on through an overload"
+  },
+  {
+    "name": "HUNTLEAN-two-minutes",
+    "file": "src/net/huntBook.js",
+    "old": "export const HUNT_STATE_MS = 600_000;",
+    "new": "export const HUNT_STATE_MS = 120_000;",
+    "tests": [
+      "test/server/lode_herd.test.js"
+    ],
+    "note": "every page asks the hunt every two minutes"
+  }
+]
