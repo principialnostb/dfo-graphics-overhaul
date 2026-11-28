@@ -1,0 +1,65 @@
+[
+  {
+    "name": "PSCALEOWN-mine-unshared",
+    "file": "src/scenes/dungeonContext.js",
+    "old": "    return isRoomFoe(f, index) || f._ownFrom != null || ownRides(f);   // REST-SYNC: and a rest's encounter, which the room now shares; PSCALE-OWN: and a shared quest's, on the own lane; SUMMON-SYNC: and a loose stand",
+    "new": "    return isRoomFoe(f, index) || f._ownFrom != null;   // REST-SYNC: and a rest's encounter, which the room now shares; PSCALE-OWN: and a shared quest's, on the own lane; SUMMON-SYNC: and a loose stand",
+    "tests": [
+      "test/scenes/quest/pscaleown.test.js"
+    ]
+  },
+  {
+    "name": "PSCALEOWN-puppet-unshared",
+    "file": "src/scenes/dungeonContext.js",
+    "old": "    return isRoomFoe(f, index) || f._ownFrom != null || ownRides(f);   // REST-SYNC: and a rest's encounter, which the room now shares; PSCALE-OWN: and a shared quest's, on the own lane; SUMMON-SYNC: and a loose stand",
+    "new": "    return isRoomFoe(f, index) || ownRides(f);   // REST-SYNC: and a rest's encounter, which the room now shares; PSCALE-OWN: and a shared quest's, on the own lane; SUMMON-SYNC: and a loose stand",
+    "tests": [
+      "test/scenes/quest/pscaleown.test.js"
+    ]
+  },
+  {
+    "name": "PSCALEOWN-puppet-counted-here",
+    "file": "src/scenes/dungeonContext.js",
+    "old": "  function _runsFoe(f) { return f._ownFrom == null && (_authority || ownRides(f)); }",
+    "new": "  function _runsFoe(f) { return _authority || ownRides(f); }",
+    "tests": [
+      "test/scenes/quest/pscaleown.test.js"
+    ]
+  },
+  {
+    "name": "PSCALEOWN-mine-counted-only-at-the-seat",
+    "file": "src/scenes/dungeonContext.js",
+    "old": "  function _runsFoe(f) { return f._ownFrom == null && (_authority || ownRides(f)); }",
+    "new": "  function _runsFoe(f) { return f._ownFrom == null && _authority; }",
+    "tests": [
+      "test/scenes/quest/pscaleown.test.js"
+    ]
+  },
+  {
+    "name": "PSCALEOWN-count-by-the-seat",
+    "file": "src/scenes/dungeonContext.js",
+    "old": "  function fightN(f) { return _runsFoe(f) ?",
+    "new": "  function fightN(f) { return _authority ?",
+    "tests": [
+      "test/scenes/quest/pscaleown.test.js"
+    ]
+  },
+  {
+    "name": "PSCALEOWN-heal-by-the-seat",
+    "file": "src/scenes/dungeonContext.js",
+    "old": "    const h = _runsFoe(f) && _sharedFoe(f) ? partyFoeHeals(f, n, fightN(f)) : n;",
+    "new": "    const h = _authority && _sharedFoe(f) ? partyFoeHeals(f, n, fightN(f)) : n;",
+    "tests": [
+      "test/scenes/quest/pscaleown.test.js"
+    ]
+  },
+  {
+    "name": "PSCALEOWN-puppet-heal-weighed",
+    "file": "src/scenes/dungeonContext.js",
+    "old": "    const h = _runsFoe(f) && _sharedFoe(f) ? partyFoeHeals(f, n, fightN(f)) : n;",
+    "new": "    const h = _sharedFoe(f) ? partyFoeHeals(f, n, fightN(f)) : n;",
+    "tests": [
+      "test/scenes/quest/pscaleown.test.js"
+    ]
+  }
+]
