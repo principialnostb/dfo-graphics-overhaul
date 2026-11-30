@@ -1,0 +1,85 @@
+[
+  {
+    "hash": "1e1e33ecc6f2f45e0091163ba8d818cc9644a8860266a4b0e1c7f86839cd6f28",
+    "label": "Owner"
+  },
+  {
+    "hash": "f088a1df0874fc366c641cf16dcffeed67436d74e032d5c0da887e997c7e5e15",
+    "label": "123",
+    "revoked": true
+  },
+  {
+    "hash": "afc54aee09751ddeb0cd28557f9459874e3bc2043be5fe59633f6d00d4274448",
+    "label": "Test1",
+    "revoked": true
+  },
+  {
+    "hash": "9e45b4e551ca949ad1e4281b91f770d9da448108c80c611f461c5b68490a1912",
+    "label": "23213",
+    "revoked": true
+  },
+  {
+    "hash": "b1562b1a36e5c67ee11b16ac208d1807d60df9422be96656c0387e686b3e608e",
+    "label": "Darya Tah",
+    "revoked": true
+  },
+  {
+    "hash": "c2b05ce6d3840d92998e2f644454fa25d9849e9bdc421574309eb99be7463d63",
+    "label": "Dmitry Tkach",
+    "revoked": true
+  },
+  {
+    "hash": "96d2151580feff69e4a5b8b1974cde3bd82f7165c1c21accb8b152a3b27a7745",
+    "label": "Lattymoy",
+    "revoked": true
+  },
+  {
+    "hash": "b3ce4e7f7ee0668a00a9193b09322ad41011672edf8746b59976cec8132a8d6b",
+    "label": "Daniil Ribal",
+    "revoked": true
+  },
+  {
+    "hash": "9cc792d6c5c907c6a5100f022d8b16c44c5257be15a77c4c5b313221774962ef",
+    "label": "Test",
+    "revoked": true
+  },
+  {
+    "hash": "fbed4bb07e6e1ec68c796f988f1b18ef7448cf2a5969349bf4ee735e40a2eeb8",
+    "label": "Tester1",
+    "revoked": true
+  },
+  {
+    "hash": "5101c2be41f61f92c4b03512f05190ca77460b9a44970749046060a010002817",
+    "label": "Darya Tah"
+  },
+  {
+    "hash": "1545dc6b9567e3a525909527d6d3bb7eb9a165792f54911f3f66abceb85f54e7",
+    "label": "TestPC1",
+    "revoked": true
+  },
+  {
+    "hash": "d729cec466053ac43f74946a2eecc5b0d54d39d2b19b0e129cf80c519aa6a0bb",
+    "label": "DEIMOS"
+  },
+  {
+    "hash": "f908d177205663c504066dbd9ae91e9a68e1e07daef87157f694e86df4713663",
+    "label": "DESHAH"
+  },
+  {
+    "hash": "a8d1cfd9ad736322cb299237ea60e7d9fee719a8505e2c0f38b577c60568da92",
+    "label": "YobaMashine"
+  },
+  {
+    "hash": "253bd3ee4d61077f6cea1b159340116104085cd97ea3ff4771e923935ee6c150",
+    "label": "KRblCA",
+    "revoked": true
+  },
+  {
+    "hash": "1be467ca61eca52f4ad931eae6a41fa2e447af973dc924e0020f6870585a0d23",
+    "label": "Xarorani"
+  },
+  {
+    "hash": "48198e48086e9a57a829cbba67eae33f951710b76f49840a04b72c1cef5c3eff",
+    "label": "Jinx"
+  }
+]
