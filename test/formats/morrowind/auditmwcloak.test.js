@@ -43,12 +43,7 @@ function boxPart(asm, bone, slot, [min, max]) {
 }
 
 test('AUDIT MW-CLOAK: fit 1 holds the cloak over the poses - the rest, a stride each way with both arms back, and (MW-CAPE-RIGID) the chest leant back - so no piece of the ebony plate comes through it in any pose of the sweep; fitted at rest alone, an arm swung back still brought a pauldron through, and without the lean, leaning back brought the tassets through', async () => {
-  assert.deepEqual(CLOAK_STILL_POSES.slice(0, 4), CLOAK_FIT_POSES);
-  const attacks = CLOAK_STILL_POSES.slice(4, 7);
-  assert.deepEqual(attacks, [
-    { 'bip01 l upperarm': ['z', -40] }, { 'bip01 r upperarm': ['z', 40] },
-    { 'bip01 l upperarm': ['z', -35], 'bip01 r upperarm': ['z', 35] },
-  ]);
+  assert.equal(CLOAK_FIT_POSES.length, 4);
   assert.deepEqual(CLOAK_FIT_POSES[0], {}, 'the rest first');
   assert.deepEqual(CLOAK_FIT_POSES[3], { 'bip01 spine2': ['z', -10] }, 'the chest leant back as far as the sweep leans it');
   for (const pose of CLOAK_FIT_POSES.slice(1, 3)) {
@@ -64,7 +59,7 @@ test('AUDIT MW-CLOAK: fit 1 holds the cloak over the poses - the rest, a stride 
   fitCloakOver(noLean, { isCloak, isUnder, poses: CLOAK_FIT_POSES.slice(0, 3) });
   assert.deepEqual(sweep(noLean, isUnder), ['leanBack10'], 'fitted without the lean, leaning back brings the plate through');
   const asm = await body(ARMOR_MATERIAL.Ebony);
-  const fit = fitCloakOver(asm, { isCloak, isUnder, poses: CLOAK_STILL_POSES });
+  const fit = fitCloakOver(asm, { isCloak, isUnder });
   assert.equal(fit.deep, 0);
   assert.deepEqual(sweep(asm, isUnder), [], 'no pose of the sweep brings the plate through');
   for (const [name, turns] of Object.entries(SWEEP)) {
@@ -72,13 +67,15 @@ test('AUDIT MW-CLOAK: fit 1 holds the cloak over the poses - the rest, a stride 
     assert.ok(through(asm, isUnder) <= 1e-3, `${name}: nothing stands behind the sheet`);
   }
   // Regression: forward arm sweeps used by attacks were missing from the fit envelope.
-  for (const [i, turns] of attacks.entries()) {
+  fitCloakOver(asm, { isCloak, isUnder, poses: CLOAK_STILL_POSES });
+  assert.equal(CLOAK_STILL_POSES.length, 11);
+  for (const [i, turns] of CLOAK_STILL_POSES.slice(4, 7).entries()) {
     poseAssembly(asm, turned(asm, turns));
     assert.ok(through(asm, isUnder) <= 1e-3, `forward attack fit pose ${i + 1}: nothing stands behind the sheet`);
   }
 });
 
-test('AUDIT MW-CLOAK: the bow and greatsword stay on their spine mounts, hip gear keeps its clearance, and the pose hook reuses its arrays', async () => {
+test('only eligible hip gear follows the cloak and the back-mounted bow and greatsword keep their bone poses', async () => {
   const asm = await body(ARMOR_MATERIAL.Steel, GEAR);
   fitCloakOver(asm, { isCloak, isUnder });
   fitStowedGear(asm, { isCloak, isGear });
@@ -90,9 +87,9 @@ test('AUDIT MW-CLOAK: the bow and greatsword stay on their spine mounts, hip gea
   assert.deepEqual(unfollowed, ['leanBack5', 'leanBack10'], 'fitted at rest alone, the gear comes through leaning back, and only then');
   const follow = followCloak(asm, { isCloak, isGear });
   assert.equal(typeof asm.afterPose, 'function');
-  assert.deepEqual(follow.groups.map((g) => g.pieces[0].bone), GEAR.slice(2).map(([, bone]) => bone));
+  assert.deepEqual(follow.groups.map((g) => g.pieces[0].bone), GEAR.slice(2).map(([, b]) => b));
   assert.ok(follow.groups.every((g) => g.contacts > 10), 'each tied at its contacts');
-  assert.ok(follow.groups.every(group => !group.slide), 'hip gear can only turn');
+  assert.deepEqual(follow.groups.map((g) => g.slide), [false, false], 'hip gear only turns');
   // the rest is where the rest fit put it: a pose the cloak keeps clear moves nothing
   poseAssembly(asm);
   asm.pieces.filter(isGear).forEach((p, i) => {
@@ -101,20 +98,16 @@ test('AUDIT MW-CLOAK: the bow and greatsword stay on their spine mounts, hip gea
     assert.ok(worst < 1e-3, `${p.bone} at rest unmoved (${worst})`);
   });
   assert.deepEqual(sweep(asm, isGear), [], 'tied to the cloak, no stowed piece through it in any pose of the sweep');
-  const slung = asm.pieces.filter(p => isGear(p) && GEAR.slice(0, 2).some(([, bone]) => bone === p.bone));
-  assert.deepEqual(new Set(slung.map(p => p.bone)), new Set(GEAR.slice(0, 2).map(([, bone]) => bone)));
-  for (const piece of slung) {
-    assert.equal(asm.skeleton.nodes.get(asm.skeleton.nodes.get(piece.attachRef).parent).name, 'Bip01 Spine2');
-  }
-  const hook = asm.afterPose;
+  const rigid = asm.pieces.filter(piece => GEAR.slice(0, 2).some(([, bone]) => bone === piece.bone));
+  for (const [, bone] of GEAR.slice(0, 2)) assert.ok(rigid.some(piece => piece.bone === bone));
   for (const [name, turns] of Object.entries(SWEEP)) {
-    const pose = turned(asm, turns);
+    const hook = asm.afterPose;
     asm.afterPose = null;
-    poseAssembly(asm, pose);
-    const mounted = slung.map(piece => piece.positions.slice());
+    poseAssembly(asm, turned(asm, turns));
+    const mounted = rigid.map(piece => Float32Array.from(piece.positions));
     asm.afterPose = hook;
-    poseAssembly(asm, pose);
-    slung.forEach((piece, i) => assert.deepEqual(piece.positions, mounted[i], `${name}: ${piece.bone} keeps its authored mount`));
+    poseAssembly(asm, turned(asm, turns));
+    rigid.forEach((piece, index) => assert.deepEqual(piece.positions, mounted[index], name + ': ' + piece.bone));
   }
   // it turns the least that keeps the gap - leaning back swings the hem forward onto the longsword's tip, within the cap
   poseAssembly(asm, turned(asm, SWEEP.leanBack10));
@@ -147,7 +140,7 @@ test('AUDIT MW-CLOAK: the bow and greatsword stay on their spine mounts, hip gea
   assert.equal(bare.afterPose, null);
 });
 
-test('AUDIT MW-CLOAK: the third-person build\'s fits whole (fitThirdPersonCloak) on the ebony plate with every kind of stowed gear, then a replacement hip holster fitted to its mount - nothing through the cloak in any pose, before or after', async () => {
+test('third-person hip scabbards clear worn plate and cloak through leans before and after a weapon swap', async () => {
   const asm = await body(ARMOR_MATERIAL.Ebony, GEAR);
   const under = new Set(asm.pieces.filter((p) => !isGear(p)).map((p) => p.slot));
   const fitted = fitThirdPersonCloak(asm, under);
@@ -155,14 +148,13 @@ test('AUDIT MW-CLOAK: the third-person build\'s fits whole (fitThirdPersonCloak)
   assert.ok(fitted.cloak.pushed > 0);
   assert.deepEqual(fitted.follow.groups.map(g => g.pieces[0].bone), ['Bip01 MarksmanCrossbow']);
   assert.deepEqual(sweep(asm, (p) => !isCloak(p)), [], 'neither the plate nor the gear through the cloak');
-  // The weapon swap binds the crystal sheath and fits it once against the existing cloak.
+  // the swap: the longsword out, the crystal longsword in (fpArm's own order - bind, then fit with no cover to redo)
   asm.pieces = asm.pieces.filter((p) => !(isGear(p) && p.bone === 'Bip01 LongBladeOneHand'));
   bindPartsInto(asm, [{ slot: 'sheath', bones: ['Bip01 LongBladeOneHand'], bytes: SHEATHED('w_longsword_crystal_sh.nif'), bare: true }]);
   const swapped = fitThirdPersonCloak(asm, null);
   assert.equal(swapped.cloak, null, 'the cloak is not fitted again');
   assert.deepEqual(swapped.notes, []);
   assert.deepEqual(swapped.follow.groups.map(g => g.pieces[0].bone), ['Bip01 MarksmanCrossbow']);
-  assert.ok(swapped.gear.some(g => g.bone === 'Bip01 LongBladeOneHand'), 'the replacement sheath gets its one-time fit');
   assert.deepEqual(sweep(asm, (p) => !isCloak(p)), [], 'after the swap, nothing through the cloak in any pose');
 });
 

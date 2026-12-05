@@ -7,15 +7,9 @@ import {CHAR_PIXEL_TIERS} from '../../src/systems/charPixel.js';
 import {pixelWorldDraw,pixelWorldMesh,worldPixelActive,withFixturePixelTarget} from '../../src/render/worldPixelLayer.js';
 import {withFurnishingPixelBatch,flushFurnishingPixels} from '../../src/render/furnishingPixelBatch.js';
 import {identity,transformPoint} from '../../src/world/mat4.js';
-import {boxCorners,footprintBlockPixels} from '../../src/render/charPixelLayer.js';
+import {boxCorners} from '../../src/render/charPixelLayer.js';
 import {drawCampPixelFlame,drawCampPixelFlameShells} from '../../src/scenes/campfirePixelFlame.js';
 import {Renderer} from '../../src/render/renderer.js';
-
-test('narrow fixtures use smaller pixel blocks at a distance and keep their chosen tier up close',()=>{
- assert.equal(footprintBlockPixels(983,270,.05,.025,1,.2),4);
- assert.equal(footprintBlockPixels(983,200,.001,.025,1,.2),1);
- assert.equal(footprintBlockPixels(983,270,.001,.025),4);
-});
 
 test('objects use shared tiers and saved environment preferences are ignored',()=>{
  resetPrefs();
@@ -83,27 +77,6 @@ test('an object enters the shared pass once and restores projection and recursio
  assert.deepEqual(camera.proj,P,'mesh camera returns to the projection restored on the GL program');
  assert.equal(bindings.get(23),'snow-mask','target allocation must preserve world data units');
  assert.equal(draws,1);assert.equal(written.length,1);assert.equal(r._proj,P);assert.equal(worldPixelActive(r),false);
-});
-
-test('a spoked cart writes depth for solid pixels and blends partial pixels without writing depth', () => {
- resetPrefs();
- const {r,written,state,samples}=passRenderer(), gl=r.gl;
- r._worldFixtureDestination={framebuffer:{},viewport:[0,0,1440,1080]};
- gl.getUniformLocation=(_,name)=>name;
- const coverage=[];
- gl.uniform1i=(name,value)=>{if(name==='uCoveragePass')coverage.push(value);};
- const mesh={pixelKind:'objects',pixelFootprint:{bounds:{center:[0,0,0],extent:[.3,.2,.3]},area:.05,minScale:.65,maxScale:1,softEdges:true}};
- let raster=0;
- withFurnishingPixelBatch(r,()=> {
-  assert.equal(pixelWorldDraw(r,'objects',mesh,identity(),()=>{raster++;},1,null,null,true,true),true);
-  assert.equal(r._furnishingPixelBatch.entries.length,0);
- });
- assert.equal(raster,1);
- assert.deepEqual(coverage,[1,2,0]);
- assert.equal(written.length,2);
- assert.deepEqual(samples.map(({depthMask,blend})=>[depthMask,blend]),[[true,false],[false,true]]);
- assert.equal(state.depthMask,true);
- assert.equal(gl.isEnabled(gl.BLEND),false);
 });
 
 test('disjoint opaque furnishings share a target without changing raster or resolve scissors', () => {

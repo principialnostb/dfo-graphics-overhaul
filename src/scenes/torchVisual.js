@@ -44,6 +44,11 @@ function flameLayer(renderer, cache, frame, layer) {
   return layers[layer];
 }
 
+function prepareFlameLayer(renderer, cache, layer) {
+  if (cache.frames[CAMPFIRE_FRAMES - 1]?.[layer]) return;
+  for (let frame = 0; frame < CAMPFIRE_FRAMES; frame++) flameLayer(renderer, cache, frame, layer);
+}
+
 function getFixture(renderer, cache, record) {
   if (usesClassicStreetLantern(record)) {
     cache.street ??= createClassicStreetLantern(renderer);
@@ -85,9 +90,9 @@ function drawFixture(renderer, cache, fixture, pos, height, frame, ceilingGap, s
     const at = flame.at.map((v, i) => v * height + pos[i]);
     const size = flame.scale * height;
     const model = trs(at[0], at[1] - .12 * size, at[2], 0, 0, 0, size, size, size);
-    drawCampPixelFlame(renderer, flameLayer(renderer, cache, frame, 'core'), model);
+    drawCampPixelFlame(renderer, cache.frames[frame].core, model);
     if (flame.broad) {
-      drawCampPixelFlameShells(renderer, flameLayer(renderer, cache, frame, 'middle'), flameLayer(renderer, cache, frame, 'outer'), model);
+      drawCampPixelFlameShells(renderer, cache.frames[frame].middle, cache.frames[frame].outer, model);
     }
   }
   if (fixture.pane) renderer.drawMesh(fixture.pane, model, null, { translucent: .42, noShadow: true });
@@ -99,7 +104,22 @@ export function createTorchVisual(r, kind) {
     cache = { users: 0, meshes: [], bodies: new Map(), frames: [], fixtures: new Map(), painted: new Set() };
     caches.set(r, cache);
   }
-  let fixture, torchBody;
+  const fixture = typeof kind === 'number' ? getFixture(r, cache, kind) : null;
+  let torchBody;
+  if (!fixture) {
+    torchBody = cache.bodies.get(kind);
+    if (!torchBody) {
+      torchBody = uploadMesh(r, cache, buildTorchBody(kind), 'objects');
+      cache.bodies.set(kind, torchBody);
+    }
+  }
+  if (!fixture || fixture.flames.length) {
+    prepareFlameLayer(r, cache, 'core');
+    if (!fixture || fixture.flames.some(flame => flame.broad)) {
+      prepareFlameLayer(r, cache, 'middle');
+      prepareFlameLayer(r, cache, 'outer');
+    }
+  }
   cache.users++;
   let dead=false;
   return {
@@ -107,8 +127,7 @@ export function createTorchVisual(r, kind) {
       const h = height || 1;
       const phase = Math.abs(Math.floor((pos[0] + pos[2]) * 11));
       const frame = ((Math.floor(time * 12) + phase) % CAMPFIRE_FRAMES + CAMPFIRE_FRAMES) % CAMPFIRE_FRAMES;
-      if (typeof kind === 'number') {
-        fixture ??= getFixture(r, cache, kind);
+      if (fixture) {
         drawFixture(r, cache, fixture, pos, h, frame, ceilingGap, street, yaw);
         return;
       }
@@ -126,20 +145,11 @@ export function createTorchVisual(r, kind) {
         body[13] += TORCH_COLLAR_Y * (h - body[5]);
         body[14] -= TORCH_COLLAR_Y * body[6];
       }
-      if (!torchBody) {
-        torchBody = cache.bodies.get(kind);
-        if (!torchBody) {
-          torchBody = uploadMesh(r, cache, buildTorchBody(kind), 'objects');
-          cache.bodies.set(kind, torchBody);
-        }
-      }
       r.drawMesh(torchBody, body, null, { noShadow: true });
       // Camp tongues are narrowed and seated in the torch cup; their animation is shared.
       const cup = transformPoint(body, 0, .74, 0);
       const m = trs(...cup, 0, 0, 0, .36*h, .40*h, .36*h);
-      const core = flameLayer(r, cache, frame, 'core');
-      const middle = flameLayer(r, cache, frame, 'middle');
-      const outer = flameLayer(r, cache, frame, 'outer');
+      const { core, middle, outer } = cache.frames[frame];
       drawCampPixelFlame(r, core, m);
       drawCampPixelFlameShells(r, middle, outer, m);
     },

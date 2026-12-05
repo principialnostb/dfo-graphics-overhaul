@@ -37,13 +37,13 @@
 // Pure over an assembly: the cloak's batch and the gear's sources are REPLACED, never written into (a source may be its
 // parsed batch's own array), and the live pose's positions are re-placed at once.
 import { GRAPH_ROOT } from './mwSkin.js';
-import { MW_UNITS_PER_METER, placeAtBone, placeNormalsAtBone } from './mwBonePlacement.js';
+import { placeAtBone, placeNormalsAtBone } from './mwBonePlacement.js';
 
 /** Units the cloak keeps behind what it covers, and gear keeps from the cloak. */
 export const CLOAK_CLEARANCE = 1;
 /** The furthest a cloak vertex is eased back - past it, what is under the cloak is not a body, and is left through. */
 export const CLOAK_PUSH_LIMIT = 10;
-/** MW-CLOAK2: how far round a point that comes through it the cloak eases back, in units - the push falls from the
+/** How far round a point that comes through it the cloak eases back, in units - the push falls from the
  *  whole at the point to nothing here, (1 - (d / r)^2)^2, so the sheet bows over a pauldron's edge rather than
  *  creasing at a triangle's. */
 export const CLOAK_EASE_RADIUS = 8;
@@ -64,38 +64,10 @@ export const SLUNG_UNDER = 'bip01 spine1';
  *  most. SHIELD-SINK (2026-11-13): it sat where half its points cleared the cloak, and the cloth came through the rest. */
 export const SHIELD_PRESS = 4;
 export const SHIELD_BODY_GAP = 1;
-/** SHIELD-SEAT: the most a shield hung off its mount is drawn IN to the cloak, in units (the mount holds it by its grip). */
+/** The most a shield hung off its mount is drawn IN to the cloak, in units (the mount holds it by its grip). */
 export const SHIELD_DRAW_IN = 14;
-// Allow a small trade in mount depth to seat more of the shield against the back.
-const SHIELD_SEAT_DEPTH_TOLERANCE = 0.75;
-const SHIELD_SEAT_PITCH_TOLERANCE = 5;
-// Offsets from the fitted mount, in the shield workshop's centimetres and degrees.
-const shieldSeat = (depth, pitch, roll, yaw) => ({ move: [0.30, -1.93, depth], rot: [pitch, roll, yaw], panelClearance: 1.25 });
-const SHIELD_BACK_POSES = Object.freeze({
-  'shield_sky_steel.nif': { move: [0.54, -2.05, 4.07], rot: [13.01, 6.32, -10.86] },
-  'shield_sky_hide.nif': { move: [0.03, 0, 3.81], rot: [15.46, -21.03, -10.61] },
-  'shield_sky_iron.nif': { move: [0.30, -1.93, 8.38], rot: [11.63, 0.62, -8.49] },
-  'shield_sky_banded_iron.nif': { move: [0.30, -1.93, 6], rot: [11, 0, -10] },
-  'shield_sky_dwarven.nif': { move: [0.30, -1.93, 6], rot: [5, 0, -10], panelClearance: 1.25 },
-  'shield_sky_elven.nif': { move: [0.30, -1.93, 8.38], rot: [13, 0, -14] },
-  'shield_sky_ebony.nif': { move: [0.30, -1.93, 5.7], rot: [5, 0, -10], panelClearance: 1.25 },
-  'shield_sky_daedric.nif': { move: [0.30, -1.93, 4.3], rot: [4, 6, 0], panelClearance: 2 },
-  'shield_netch_leather.nif': shieldSeat(7.9, 0, 0, -2),
-  'shield_iron.nif': shieldSeat(8.38, 13, 0, -10),
-  'shield_steel.nif': shieldSeat(8, 8, 0, -10),
-  'shield_dwemer.nif': shieldSeat(8.38, 11, 0, -2),
-  'shield_ebony.nif': shieldSeat(6.9, 8, 0, -2),
-  'shield_daedric.nif': shieldSeat(7.1, 13, 0, -6),
-  'towershield_netch_leather.nif': shieldSeat(8.15, 0, 0, -6),
-  'towershield_iron.nif': shieldSeat(8.2, 5, -6, -10),
-  'towershield_steel.nif': shieldSeat(5.2, 13, 0, -10),
-  'towershield_ebony.nif': shieldSeat(8.1, 5, -6, -2),
-  'towershield_orcish.nif': shieldSeat(8.2, 8, 12, -2),
-  'towershield_daedric.nif': shieldSeat(8.1, 13, -12, -14),
-});
-const SHIELD_BACK_DEFAULT = { move: [0.30, -1.93, 6], rot: [13.01, 0, -10.61] };
 /**
- * AUDIT MW-CLOAK: the poses fit 1 holds the cloak over - each a turn of named bones about one of their own axes over
+ * The poses fit 1 holds the cloak over - each a turn of named bones about one of their own axes over
  * their rest, degrees: an upper arm about its z swings its hand back (the left +, the right -), a thigh about its z
  * steps its leg forward (+), a calf about its z bends its knee (+), the chest about its z leans back (-). The rest
  * first; then a stride each way, its back knee bent, with both arms swung back - the arms and the legs move apart parts
@@ -122,7 +94,7 @@ export const CLOAK_FIT_POSES = Object.freeze([
   Object.freeze({ 'bip01 spine2': ['z', -10] }),
 ]);
 /** The poses above and the arms', the blows' and the deep stances' - what fitThirdPersonCloak fits every cloak to.
- *  CLOAK-BODY: the animated cloak's collar is pinned, so its fit must already clear a pauldron on an arm swung back. */
+ *  The animated cloak's collar is pinned, so its fit must already clear a pauldron on an arm swung back. */
 export const CLOAK_STILL_POSES = Object.freeze([
   ...CLOAK_FIT_POSES,
   // The walk envelope swings the arms back; attacks also sweep them forward
@@ -144,7 +116,7 @@ export const CLOAK_STILL_POSES = Object.freeze([
 export const CLOAK_ANIMATED_FIT_POSES = Object.freeze(CLOAK_STILL_POSES.filter((pose) =>
   Object.keys(pose).every((bone) => bone.endsWith('upperarm'))));
 
-/** AUDIT MW-CLOAK: the follow's solve - its rounds of a linear law re-taken where the last left the gear, the sweeps of
+/** The follow's solve - its rounds of a linear law re-taken where the last left the gear, the sweeps of
  *  each, a unit's slide priced as a turn of `slideCost` radians, the most it turns and slides a pose, and the cell of
  *  the gear's (x, z) one contact stands for (the gear sampled at the same spacing). */
 export const FOLLOW = Object.freeze({
@@ -509,7 +481,27 @@ function solve3(m, v) {
  * deep }` - how many of the cloak's vertices moved, the furthest, and how many points stood more than the limit through
  * it and were left so - or null when the body wears no cloak.
  */
-export function fitCloakOver(
+export function fitCloakOver(assembly, options) {
+  const work = fitCloakSteps(assembly, options);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
+}
+
+// Only an unpublished rig may pause during fitting. Live contact and swaps finish synchronously.
+export async function fitCloakDuringBuild(assembly, options) {
+  const work = fitCloakSteps(assembly, options);
+  let deadline = performance.now() + 4;
+  for (let step = work.next(); ; step = work.next()) {
+    if (step.done) return step.value;
+    if (performance.now() >= deadline) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      deadline = performance.now() + 4;
+    }
+  }
+}
+
+function* fitCloakSteps(
   assembly,
   {
     isCloak,
@@ -526,7 +518,6 @@ export function fitCloakOver(
 ) {
   const cloaks = assembly.pieces.filter((p) => p.kind === 'skinned' && isCloak(p));
   if (!cloaks.length) return null;
-  const hit = {};
   const underPieces = assembly.pieces
     .filter((p) => !cloaks.includes(p) && isUnder(p))
     .map((p) => ({ p, edges: edgesOf(p.indices) }));
@@ -550,6 +541,7 @@ export function fitCloakOver(
         // each pose is measured once (the cloak placed at the origin, and a unit along each axis) and every pass after is
         // arithmetic
         if (!set.jac || set.jac.cloak !== cloak) {
+          yield;
           const at0 = set.place(cloak, { ...cloak.batch, positions: new Float32Array(bind.length) });
           const axes = [0, 1, 2].map((k) => {
             const q = new Float32Array(bind.length);
@@ -593,6 +585,7 @@ export function fitCloakOver(
           const bodyPositions = [];
           const bodyIndices = [];
           for (const { p, edges } of underPieces) {
+            yield;
             const placed = set.place(p);
             // a piece wholly outside that region (a gauntlet, a boot, the helm) is not sampled at all
             let lx = Infinity,
@@ -618,10 +611,10 @@ export function fitCloakOver(
             for (let k = 0; k < p.indices.length; k++) bodyIndices.push(p.indices[k] + offset);
           }
           set.bodySheet = bodyIndices.length
-            ? buildCloakSheet(Float32Array.from(bodyPositions), Uint32Array.from(bodyIndices), 'exact')
+            ? cloakSheet(Float32Array.from(bodyPositions), Uint32Array.from(bodyIndices))
             : null;
         }
-        const sheet = buildCloakSheet(posed, cloak.indices, 'exact');
+        const sheet = cloakSheet(posed, cloak.indices);
         const need = new Float64Array(n);
         const through = [];
         const deepest = new Map();
@@ -630,11 +623,11 @@ export function fitCloakOver(
             // Query the actual projected triangles at the body's exact (x,z).
             // The integer height-field is useful as a coarse index, but rounding
             // here can miss a shin/greave just inside a triangle near its edge.
-            const cell = sheet.at(u[v], u[v + 2], hit);
+            const cell = sheet.at(u[v], u[v + 2]);
             if (!cell) continue;
             const over = cell.front - (u[v + 1] - clearance);
             if (over <= 1e-4) continue;
-            // AUDIT MW-CLOAK: a point the cloak has no room left to clear is no body's - left through and named, never
+            // A point the cloak has no room left to clear is no body's - left through and named, never
             // chased (chased, its ring crept up to the limit pass after pass round a point still through it)
             let room = Infinity;
             for (let k = 0; k < 3; k++) room = Math.min(room, limit - total[rep[cloak.indices[cell.frontTri + k]]]);
@@ -667,7 +660,7 @@ export function fitCloakOver(
         // the same X/Z is within clearance of it; distant cloth remains untouched.
         if (set.bodySheet) {
           const contact = (x, y, z, tri) => {
-            const body = set.bodySheet.at(x, z, hit);
+            const body = set.bodySheet.at(x, z);
             if (!body) return;
             const over = y - (body.front - clearance);
             if (over <= 1e-4) return;
@@ -693,6 +686,7 @@ export function fitCloakOver(
             }
           };
           for (let t = 0; t + 2 < cloak.indices.length; t += 3) {
+            if (t % 768 === 0) yield;
             const ia = cloak.indices[t] * 3,
               ib = cloak.indices[t + 1] * 3,
               ic = cloak.indices[t + 2] * 3;
@@ -808,6 +802,7 @@ export function fitCloakOver(
   return { pushed, most, deep };
 }
 
+/** Area-weighted vertex normals, a welded group one normal (`rep`, weldOf's), unit length, the winding's way. */
 export function applyPreparedCloakFit(assembly, { fit, changes }) {
   for (const { index, positions, normals } of changes) {
     const piece = assembly.pieces[index];
@@ -820,7 +815,6 @@ export function applyPreparedCloakFit(assembly, { fit, changes }) {
   return fit;
 }
 
-/** Area-weighted vertex normals, a welded group one normal (`rep`, weldOf's), unit length, the winding's way. */
 function vertexNormals(positions, indices, rep) {
   const N = new Float64Array(positions.length);
   for (let t = 0; t < indices.length; t += 3) {
@@ -884,66 +878,6 @@ function mul33(p, q) {
     [0, 1, 2].map((c) => p[r * 3] * q[c] + p[r * 3 + 1] * q[3 + c] + p[r * 3 + 2] * q[6 + c]),
   );
 }
-
-function workshopShieldSeat(pieces, corners, body, pivot, base) {
-  const model = pieces.find(p => p.model)?.model.split(/[\\/]/).at(-1)?.toLowerCase();
-  const authored = SHIELD_BACK_POSES[model];
-  const { move, rot } = authored ?? SHIELD_BACK_DEFAULT;
-  const roll = -rot[1] * Math.PI / 180, yaw = rot[2] * Math.PI / 180;
-  const cr = Math.cos(roll), sr = Math.sin(roll), cy = Math.cos(yaw), sy = Math.sin(yaw);
-  const turn = mul33([cy, -sy, 0, sy, cy, 0, 0, 0, 1],
-    mul33([cr, 0, sr, 0, 1, 0, -sr, 0, cr], pitch(-rot[0])));
-  const rotation = base.rot ? mul33(turn, base.rot) : turn;
-  const displacement = mul3v(turn, ...base.d);
-  const unit = MW_UNITS_PER_METER / 100;
-  displacement[0] += move[0] * unit;
-  displacement[2] += move[1] * unit;
-
-  // The shield's outer sheet locates its panel. Handles on the front can overlap the back.
-  const panel = mountSheet(pieces, corners, pivot, rotation, displacement);
-  const gaps = [];
-  for (const [key, cell] of panel) {
-    const x = Math.floor(key / 65536) - 32768, z = key % 65536 - 32768;
-    const surface = body.at(x, z);
-    if (surface) gaps.push(surface.back - cell.back);
-  }
-  if (!gaps.length) return base;
-  gaps.sort((a, b) => a - b);
-  const closest = gaps[0] - (authored?.panelClearance ?? 0.75);
-  const shoulderGap = gaps[Math.floor((gaps.length - 1) * 0.1)] - 5.8 * unit;
-  const desired = authored ? move[2] * unit : Math.max(3.8 * unit, Math.min(8.38 * unit, shoulderGap));
-  displacement[1] += Math.min(desired, closest);
-  return { ...base, rot: rotation, d: displacement };
-}
-
-function mountSheet(pieces, corners, pivot, rotation, displacement) {
-  const vertices = [], indices = [];
-  for (const [i, positions] of corners.entries()) {
-    const offset = vertices.length / 3;
-    for (let o = 0; o < positions.length; o += 3) {
-      const x = positions[o], y = positions[o + 1], z = positions[o + 2];
-      if (rotation) {
-        const q = mul3v(rotation, x - pivot[0], y - pivot[1], z - pivot[2]);
-        vertices.push(q[0] + pivot[0] + displacement[0], q[1] + pivot[1] + displacement[1], q[2] + pivot[2] + displacement[2]);
-      } else vertices.push(x + displacement[0], y + displacement[1], z + displacement[2]);
-    }
-    for (const index of pieces[i].indices) indices.push(index + offset);
-  }
-  return buildCloakSheet(vertices, indices, 'raster');
-}
-
-function clearWolfPelt(pieces, corners, pivot, move, peltBack, seated) {
-  const contact = [];
-  for (const [key, cell] of mountSheet(pieces, corners, pivot, move.rot, move.d)) {
-    const pelt = peltBack(Math.floor(key / 65536) - 32768, key % 65536 - 32768);
-    if (pelt != null) contact.push((seated ? cell.back + 1.2 : cell.front) - pelt);
-  }
-  if (!contact.length) return move;
-  contact.sort((a, b) => a - b);
-  // Allow isolated fur tips to overlap the mount instead of moving the entire prop.
-  const back = Math.max(0, contact[Math.floor((contact.length - 1) * .97)] + 1.5);
-  return { ...move, by: move.by + back, d: [move.d[0], move.d[1] - back, move.d[2]] };
-}
 function inv3(m) {
   const d = det3(m);
   return [
@@ -957,6 +891,26 @@ function inv3(m) {
     (m[1] * m[6] - m[0] * m[7]) / d,
     (m[0] * m[4] - m[1] * m[3]) / d,
   ];
+}
+
+function leaningCloakSheets(assembly, cloaks, ref, rest) {
+  const sheets = [];
+  for (const degrees of [-5, -10]) {
+    const pose = poseOf(assembly, { 'bip01 spine2': ['z', degrees] });
+    const hip = assembly.fns.attachmentTransform(pose.mats, ref);
+    const toRest = mul33(rest.a, inv3(hip.a));
+    for (const cloak of cloaks) {
+      const points = pose.place(cloak);
+      for (let i = 0; i < points.length; i += 3) {
+        const x = points[i] - hip.t[0], y = points[i + 1] - hip.t[1], z = points[i + 2] - hip.t[2];
+        points[i] = rest.t[0] + toRest[0] * x + toRest[1] * y + toRest[2] * z;
+        points[i + 1] = rest.t[1] + toRest[3] * x + toRest[4] * y + toRest[5] * z;
+        points[i + 2] = rest.t[2] + toRest[6] * x + toRest[7] * y + toRest[8] * z;
+      }
+      sheets.push(cloakSheet(points, cloak.indices));
+    }
+  }
+  return sheets;
 }
 
 /** The rigid stowed pieces `isGear` names, by the bone they hang from - a hanging part (the hip lantern) and a mirrored
@@ -989,24 +943,21 @@ export function fitStowedGear(
     slungLimit = SLUNG_PITCH_LIMIT,
     moveLimit = SLUNG_MOVE_LIMIT,
     pressed = false,
-    seatToBody = false,
     compressPelt = false,
     isUnder = null,
+    stableHip = null,
   },
 ) {
   const cloaks = assembly.pieces.filter((p) => p.kind === 'skinned' && isCloak(p));
   if (!cloaks.length) return null;
-  const groups = gearGroups(assembly, isGear);
-  if (!groups.size) return [];
   const rest = poseOf(assembly);
-  const hit = {};
   let sheets;
   const cloakSheets = () => sheets ??= cloaks.map(c => buildCloakSheet(rest.place(c), c.indices, 'exact'));
-  const wolfPelt = cloaks.some(c => /^Wolf_/.test(c.batch?.name ?? ''));
-  const front = (x, z) => {
+  const seatPelt = compressPelt && cloaks.some(c => /^Wolf_/.test(c.batch?.name ?? ''));
+  const front = (surfaces, x, z) => {
     let y = null;
-    for (const s of cloakSheets()) {
-      const c = s.at(x, z, hit);
+    for (const s of surfaces) {
+      const c = s.at(x, z);
       if (c && (y == null || c.front > y)) y = c.front;
     }
     return y;
@@ -1014,29 +965,27 @@ export function fitStowedGear(
   const back = (x, z) => {
     let y = null;
     for (const s of cloakSheets()) {
-      const c = s.at(x, z, hit);
+      const c = s.at(x, z);
       if (c && (y == null || c.back < y)) y = c.back;
     }
     return y;
   };
   // SHIELD-SEAT: the body's back at rest - what a shield over pressed cloth stops short of
-  let bodySheet;
-  function bodyBackSheet() {
-    const worn = assembly.pieces.filter(p => !cloaks.includes(p) && !isGear(p) && isUnder(p));
-    if (!worn.length) return null;
-    const positions = new Float32Array(worn.reduce((n, p) => n + (p.kind === 'skinned' ? p.batch.positions.length : p.source.length), 0));
-    const indices = new Uint32Array(worn.reduce((n, p) => n + p.indices.length, 0));
-    let vertexOffset = 0, indexOffset = 0;
-    for (const piece of worn) {
-      const placed = rest.place(piece);
-      positions.set(placed, vertexOffset * 3);
-      for (const index of piece.indices) indices[indexOffset++] = index + vertexOffset;
-      vertexOffset += placed.length / 3;
-    }
-    return buildCloakSheet(positions, indices, 'exact');
-  }
+  const worn = pressed && isUnder ? assembly.pieces.filter((p) => !cloaks.includes(p) && !isGear(p) && isUnder(p)) : [];
+  const bodySheet = worn.length
+    ? (() => {
+        const pos = [];
+        const idx = [];
+        for (const p of worn) {
+          const o = pos.length / 3;
+          for (const c of rest.place(p)) pos.push(c);
+          for (const i of p.indices) idx.push(i + o);
+        }
+        return cloakSheet(Float32Array.from(pos), Uint32Array.from(idx));
+      })()
+    : null;
   const rows = [];
-  for (const [ref, pieces] of groups) {
+  for (const [ref, pieces] of gearGroups(assembly, isGear)) {
     // The back-mounted shield needs its own torso/cloak clearance; don't move unrelated holsters farther out.
     const groupClearance = pieces.some((p) => /^shield-back\b/i.test(p.slot ?? '')) ? shieldClearance : clearance;
     const at = assembly.fns.attachmentTransform(rest.mats, ref);
@@ -1069,83 +1018,56 @@ export function fitStowedGear(
       // over the cloak: back until the whole of it is behind the sheet's back - turned about the bone first, within
       // SLUNG_PITCH_LIMIT, to lie along the cloak's fall, so a greatsword rides the cloak rather than standing off the
       // shoulders by the hem's flare: the least move back, a tie (to 1e-4) to the smaller turn (0, 1, -1, 2, -2 ...).
-      // The required move is a maximum over surface samples. Once any sample exceeds
-      // the winning range, later samples cannot make that angle competitive.
+      // A turn's vertices need no more than its samples do, so the turns are held to every sample in the order their
+      // vertices ask, and the search stops at the first whose vertices already ask more than the best found: exact
       const seated = pieces.some((p) => /^shield-back\b/i.test(p.slot ?? ''));
-      if (bodySheet === undefined && pressed && isUnder && (seated || seatToBody)) bodySheet = bodyBackSheet();
-      const tuneSeat = seated && seatToBody && !!bodySheet;
-      const tolerance = tuneSeat ? SHIELD_SEAT_DEPTH_TOLERANCE : 1e-4;
-      const needAt = (samples, deg, limit, contact) => {
+      const needAt = (set, deg) => {
         const press = seated && pressed;
         let need = -Infinity;
         let here = false;
-        const complete = each(samples, deg, (x, y, z) => {
-          const b = press || seatToBody ? bodySheet?.at(x, z, hit)?.back : null;
-          if (seatToBody && b != null) {
+        each(set, deg, (x, y, z) => {
+          const s = back(x, z),
+            b = press || seatPelt ? bodySheet?.at(x, z)?.back : null;
+          if (seatPelt && b != null) {
             here = true;
-            need = Math.max(need, y - (b - Math.max(SHIELD_BODY_GAP + 0.38, groupClearance)));
-            if (contact) {
-              contact.gap += b - y;
-              contact.count++;
-            }
-            return need <= limit;
+            const room = seated ? 2.8 : 2;
+            need = Math.max(need, y - (b - Math.max(SHIELD_BODY_GAP + .38, groupClearance) - room));
+            return;
           }
-          if (b != null) {
-            need = Math.max(need, y - (b - SHIELD_BODY_GAP));
-            if (need > limit) return false;
-          }
-          if (seatToBody && bodySheet) return;
-          const s = back(x, z);
+          if (seatPelt && bodySheet) return;
+          if (b != null) need = Math.max(need, y - (b - SHIELD_BODY_GAP));
           if (s == null) return;
           here = true;
           // SHIELD-SEAT: over an animated cloak a shield presses the cloth SHIELD_PRESS at most; over a still one it clears it
           need = Math.max(need, press ? y - (s + SHIELD_PRESS - groupClearance) : y - (s - groupClearance));
-          return need <= limit;
         });
-        if (!complete || !here) return null;
-        return seated || seatToBody ? Math.max(-SHIELD_DRAW_IN, need) : Math.max(0, need);
+        if (!here) return null;
+        return seated || seatPelt ? Math.max(-SHIELD_DRAW_IN, need) : Math.max(0, need);
       };
-      // A subset gives a lower bound for each angle. Full surface samples
-      // decide every winning angle, including contact-gap ties.
-      const probes = corners.map(vertices => {
-        const stride = Math.max(1, Math.floor(vertices.length / (3 * 24)));
-        if (stride === 1) return vertices;
-        const subset = new Float32Array(Math.ceil(vertices.length / (3 * stride)) * 3);
-        for (let v = 0, o = 0; v < vertices.length; v += 3 * stride) {
-          subset[o++] = vertices[v];
-          subset[o++] = vertices[v + 1];
-          subset[o++] = vertices[v + 2];
-        }
-        return subset;
-      });
       const turns = [];
       for (let k = 0; k <= 2 * slungLimit; k++) {
         const deg = k % 2 ? (k + 1) / 2 : -k / 2;
-        turns.push({ deg, k, low: needAt(probes, deg, Infinity, null) ?? -Infinity });
+        const need = needAt(corners, deg);
+        turns.push({ deg, k, low: need ?? -Infinity }); // no vertex over the cloak: its edges may still be, so the samples are asked
       }
       turns.sort((a, b) => a.low - b.low || a.k - b.k);
       let least = Infinity;
       const held = [];
-      for (const { deg, k, low } of turns) {
-        if (low > least + tolerance) break;
-        const contact = tuneSeat ? { gap: 0, count: 0 } : null;
-        const need = needAt(posed, deg, least + tolerance, contact);
+      for (const turn of turns) {
+        if (turn.low > least + 1e-4) break;
+        const need = needAt(posed, turn.deg);
         if (need == null) continue;
-        const meanGap = contact?.count ? contact.gap / contact.count + need : 0;
-        held.push({ deg, k, need, meanGap });
+        held.push({ deg: turn.deg, k: turn.k, need });
         least = Math.min(least, need);
       }
       if (!held.length) continue;
       reached = true;
-      const closest = held.filter((h) => h.need <= least + 1e-4).sort((a, b) => a.k - b.k)[0];
-      const best = held.filter((h) => h.need <= Math.min(wolfPelt && !compressPelt ? moveLimit + 12 : moveLimit, least + tolerance)
-        && Math.abs(h.deg - closest.deg) <= SHIELD_SEAT_PITCH_TOLERANCE)
-        .sort((a, b) => a.meanGap - b.meanGap || a.k - b.k)[0];
-      if (!best) {
+      const best = held.filter((h) => h.need <= least + 1e-4).sort((a, b) => a.k - b.k)[0];
+      if (best.need > moveLimit) {
         rows.push({ bone, slung, how: 'unresolved', by: 0 });
         continue;
       }
-      if (tuneSeat || best.need > 1e-4 || best.deg || ((seated || seatToBody) && best.need < -1e-4))
+      if (best.need > 1e-4 || best.deg || ((seated || seatPelt) && best.need < -1e-4))
         move = {
           rot: best.deg ? pitch(best.deg) : null,
           d: [0, -best.need, 0],
@@ -1153,22 +1075,14 @@ export function fitStowedGear(
           by: best.need,
           deg: best.deg,
         };
-      if (tuneSeat) move = workshopShieldSeat(pieces, corners, bodySheet, t, move);
-      if (wolfPelt && compressPelt && move) {
-        // A fixed gap leaves room for compressed hide under the bone mount.
-        const gap = seated ? 2.8 : 2;
-        move = { ...move, by: move.by + gap, d: [move.d[0], move.d[1] - gap, move.d[2]] };
-      }
-      if (wolfPelt && !compressPelt) {
-        const seatedMove = move ?? { rot: null, d: [0, 0, 0], how: 'over', by: 0, deg: 0 };
-        const cleared = clearWolfPelt(pieces, corners, t, seatedMove, back, seated);
-        if (move || cleared.by > 0) move = cleared;
-      }
     } else {
       // under it: the least whole degree forward that keeps every piece in front of the sheet's front
+      const surfaces = stableHip && pieces.some(stableHip)
+        ? cloakSheets().concat(leaningCloakSheets(assembly, cloaks, ref, at))
+        : cloakSheets();
       const clearAt = (set, deg) =>
         each(set, deg, (x, y, z) => {
-          const s = front(x, z);
+          const s = front(surfaces, x, z);
           if (s == null) return;
           reached = true;
           if (y < s + groupClearance) return false;
@@ -1245,9 +1159,6 @@ export function followCloak(assembly, { isCloak, isGear, clearance = CLOAK_CLEAR
   assembly.afterPose = null;
   for (const p of assembly.pieces) if (p.followAt) p.followAt = null; // MWNPC1: a placement the last follow left goes with it
   if (!cloak) return null;
-  const mounts = gearGroups(assembly, isGear);
-  for (const ref of mounts.keys()) if (under(assembly.skeleton, ref, SLUNG_UNDER)) mounts.delete(ref);
-  if (!mounts.size) return null;
   const rest = poseOf(assembly);
   const C = rest.place(cloak);
   const T = cloak.indices;
@@ -1268,7 +1179,12 @@ export function followCloak(assembly, { isCloak, isGear, clearance = CLOAK_CLEAR
     }
   }
   const groups = [];
-  for (const [ref, pieces] of mounts) {
+  for (const [ref, pieces] of gearGroups(assembly, isGear)) {
+    // Back-slung weapons and their scabbards are rigidly attached to the spine's holster bone.
+    // The cloak must never drive that bone's pieces: following the animated sheet makes the weapon
+    // snap/rotate as the hem crosses its contact samples. fitStowedGear still performs the one-time
+    // rest-pose clearance fit; only animated cloak-follow is skipped for back-slung gear.
+    if (under(assembly.skeleton, ref, SLUNG_UNDER)) continue;
     const at = assembly.fns.attachmentTransform(rest.mats, ref);
     const ai = inv3(at.a);
     const cells = new Map(); // a cell of the gear's (x, z), its point nearest the cloak

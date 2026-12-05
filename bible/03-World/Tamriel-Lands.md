@@ -37,11 +37,10 @@ country with Cyrodiil's. The zones themselves are `Tamriel-Biomes.md`'s. The tab
 
 - Each region gets proper landscape details, textures and refined detail, researched from the lore, without breaking
   anything; Cyrodiil and Valenwood excepted (the owner).
-- The switch: the Features row `tamriel-lands` (Lands of Tamriel) in either interface, on by default, forced on
+- The switch: the Features row `tamriel-lands` (Lands of Tamriel) on the enhanced skin, on by default, forced on
   online, because Logging's trees and the landmarks' bodies must stand where the room agrees.
   `?lands=off` is the offline kill door (`src/systems/landsSwitch.js` `tamrielLandsOn`). Off, every zone wears its
-  climate's ground and flats as the biome zones lay them, byte for byte. Landforms, forests, road verges and climate
-  blending follow their world settings in either interface. Grass, water, and terrain lighting follow their own settings.
+  climate's ground and flats as the biome zones lay them, byte for byte.
 - The ground is dressed, not repainted, so the player's texture pack still dresses the land past the Bay.
 - The flats are Daggerfall's own, save Skyrim's four Lands zones which also grow the port's plant archive; landmarks are
   only what no record stands.
@@ -80,8 +79,6 @@ Enhanced yard boundaries use local oak, lime render and stone. The RMB pieces re
 
 Helbenar’s Enhanced exteriors use the original RMB placement and entrance on each lot. The two cottages of ARCH3D model 205 in `RESIAS06.RMB` share a thatched exterior with a separate masonry chimney at each recorded hearth. The plaster, fieldstone, straw and leaded glass have their own cottage atlas. Its emission mask admits the evening light through the panes. The two residences retain their individual building records and interiors. `src/world/tamriel/helbenarStore.js` selects the local exteriors. `tools/buildings/house205.mjs` fits the cottage to its original wings and roof ridges.
 
-Enhanced shop signs use the placements from DFU's `RMBLayout.AddProps` and the board dimensions from the original mesh. `src/world/townShopArt.js` supplies the new boards and mounts. The general store has carved lettering on oak planks and a metal rim. The parked Helbenar cart has its own material archive, loaded before the mesh is drawn. Its pixel blocks get smaller at a distance and blend partial coverage around the spokes and rims.
+Enhanced shop signs use the placements from DFU's `RMBLayout.AddProps` and the board dimensions from the original mesh. `src/world/townShopArt.js` supplies the new boards and mounts. The general store has carved lettering on oak planks and a metal rim. The parked Helbenar cart has its own material archive, loaded before the mesh is drawn.
 
 Enhanced settlements finish placed hills from the RMB resource pack with the local ground set and exposed stone on steeper faces. `src/world/townHillFinishes.js` fits their lower slopes, keeps the crests and supplies the same geometry to collision and the streamed world's grass placer. Where the ground supports a meadow, it grows on the hills' soil and turf and respects roads and building clearance.
-
-The enhanced landscape at (3269, 543) dresses the summer ground with loam, turf and stony relief and mixes deciduous trees, conifers, undergrowth and rocks. Its dry green turf samples the pond lip's fine sod and stubble scales, fading with the grass share at mixed edges. The village meadow mixes low sod, arching blades and seeded stems in patches with clover and sparse blossoms. Within twelve metres, the village meadow adds six folded mesh blades around a textured core of fixed height. The colour, normal and depth maps bake the same folded, overlapping leaves. At short range the interior texture shifts with the view inside a fixed silhouette. Opaque leaves cast contact shadows in the colour map. Each blade bends at the midrib and responds to the shared gust with its own stiffness. Flowering tufts carry two cupped blossoms on their stems. Tufts follow the grassy side of road transitions and resume on the dry upper quarter of water-grass banks. The distant meadow uses its simpler cards. Tree roots carry irregular leaf or needle litter over turf, and village trees vary in height. Near pines have uneven tiers and the deciduous crowns turn above the fork. At three-material bank corners, the dry sides use their neighbouring turf, soil or rock and the water corner takes the bed mask. Adjacent map pixels retain their regional recipes.

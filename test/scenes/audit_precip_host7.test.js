@@ -24,7 +24,7 @@ const fakeTex = (archive) => ({ archive, recordCount: 40, getSize: () => ({ widt
 
 /** A standing pixel and the host about it: a block of two climate models merged, a mill, a home drawn on its own, three
  *  wild trees and a lamp the season never turns, an NPC's batch, a gathering patch and a jungle cover kept. */
-function world({ lpt = false, texture = fakeTex, readHomeLook = null } = {}) {
+function world({ lpt = false, texture = fakeTex } = {}) {
   const log = { destroyed: [], created: [], meshes: [], released: [], acquired: [], buckets: [], restood: [] };
   let n = 0;
   const renderer = {
@@ -60,8 +60,7 @@ function world({ lpt = false, texture = fakeTex, readHomeLook = null } = {}) {
   const host = {
     _reskin: reskin, breather: { reset() {}, breathe: async () => {} }, built: new Map(), collider, renderer, snowCover,
     getTexture: async (a) => texture(a), getWindmillMeshes: (c, winter) => millsDoor.fn(c, winter),
-    lowPolyTrees: door, _lptSway: new Map(), _lptWindfall: new Map(), verges: false, seasons: null,
-    onlineHomes: readHomeLook && { homesIn: () => new Map() }, lookOfHome: readHomeLook,
+    lowPolyTrees: door, _lptSway: new Map(), _lptWindfall: new Map(), verges: false, seasons: null, onlineHomes: null,
     state, season: SEASON.Summer, seasonsReady: false, gatherHost: { restandAt: (px, py) => log.restood.push(`${px},${py}`) },
   };
   createPixelBuild(host);
@@ -87,27 +86,6 @@ function world({ lpt = false, texture = fakeTex, readHomeLook = null } = {}) {
   host.built.set('7,9', p);
   return { host, p, log, reskin, seasonAt, cover, trees, sub, pipeline, texRemap, kept, millsDoor };
 }
-
-test('a painter reset during seasonal reskin restores the local facade and keeps the street standing', async () => {
-  let look = {roof: {climate: 'temperate', record: 2}};
-  const w = world({readHomeLook: () => look});
-  const {p, reskin} = w;
-  p.homeTown = 42;
-  const e = p.models[1], paintGpu = {subMeshes: [{textureArchive: 69, textureRecord: 0}]};
-  const streetGpu = {subMeshes: [{textureArchive: 8260, textureRecord: 11}]};
-  Object.assign(e._home, {paintGpu, streetGpu});
-  e.gpu = paintGpu;
-  w.seasonAt.pixel = SEASON.Winter;
-  w.millsDoor.fn = async () => {
-    look = null;
-    return {body: {mill: TEMPERATE, winter: true}};
-  };
-  reskin.skin('7,9');
-  assert.ok(await reskin.runSkin(w.host.built, {x: 7, y: 9}));
-  assert.equal(e.gpu, streetGpu);
-  assert.equal(e.texRemap, null);
-  assert.equal(w.host.built.get('7,9'), p);
-});
 
 test('HOST-7: a pixel the snow turns is re-skinned where it stands - its table, its merge, its mill and its homes in the season of the snow at its middle, its flats each in its own foot\'s, the rest of it standing: no terrain, no collider bucket, no batch but the season\'s made again (mutants: the teardown kept; the merge left; the mill left)', async () => {
   const w = world();

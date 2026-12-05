@@ -2637,7 +2637,7 @@ export class LabGrassRenderer {
         gl.uniformMatrix4fv(u.uVP, false, vp);
         this._drawVisibleSlots(vp, eye, range);
         renderer.markForeignPass();
-      }, 1, null, target, null, 0.25);
+      }, 1, null, target);
     } else this._drawVisibleSlots(o, eye, range);
     if (pv) pv.provokingVertexWEBGL(pv.LAST_VERTEX_CONVENTION_WEBGL);   // GRASS-ON: and WebGL's own back, for every pass after the field
     gl.bindVertexArray(null);

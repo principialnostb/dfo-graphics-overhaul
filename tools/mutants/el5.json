@@ -290,14 +290,5 @@
     "tests": [
       "test/render/el5_field.test.js"
     ]
-  },
-  {
-    "name": "water-draw-ignores-the-surfaces-16-bit-index-buffer",
-    "file": "src/render/renderer.js",
-    "old": "      this._bindVao(surface.vao);\n      gl.drawElements(gl.TRIANGLES, surface.indexCount, surface.indexType ?? gl.UNSIGNED_INT, 0);",
-    "new": "      this._bindVao(surface.vao);\n      gl.drawElements(gl.TRIANGLES, surface.indexCount, gl.UNSIGNED_INT, 0);",
-    "tests": [
-      "test/render/el5_field.test.js"
-    ]
   }
 ]

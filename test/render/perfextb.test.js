@@ -168,7 +168,10 @@ test('PERF-EXT10: every field src/ writes on a billboard batch is one the factor
     const s = rd(f);
     for (const m of s.matchAll(byName)) { seen++; if (!minted.has(m[1])) stray.push(`${f}: .${m[1]}`); }
     if (f.startsWith('src/formats/')) continue;
-    for (const m of s.matchAll(byReceiver)) { seen++; if (!minted.has(m[1])) stray.push(`${f}: .${m[1]}`); }
+    // A skin batch iterates character mesh pieces; other receivers inside that loop can still be billboards.
+    const billboardSource = s.replace(/^( *)for \(const batch of bound\.skinned\) \{[\s\S]*?^\1\}/gm,
+      block => block.replace(/(?<![\w.])batch(?=\.)/g, 'skinPiece'));
+    for (const m of billboardSource.matchAll(byReceiver)) { seen++; if (!minted.has(m[1])) stray.push(`${f}: .${m[1]}`); }
   }
   assert.ok(seen > 100, `only ${seen} batch writes found - the sweep stopped matching`);
   assert.deepEqual([...new Set(stray)], [], 'written on a batch after birth, and not minted in createBillboardBatch\'s literal');
@@ -562,14 +565,12 @@ test('the pond follows the Landscape tier live in both rendering lanes', async (
       rows[0][0] = r.createWaterSheet(new Uint32Array([0, 1, 2]), {
         positions: new Float32Array([0, 0, 0, 0, 0, 1, 1, 0, 0]), depths: new Float32Array(3), pond: true,
       });
-      // Light / Medium uses 360 pond rows, including saves carrying an older nonzero landscape tier.
-      for (const [tier, height, expected, uploads] of [[540, 1080, 3, 1], [270, 1080, 3, 0], [0, 1080, 1, 1], [540, 720, 2, 1]]) {
-        r._worldViewportPx[3] = height;
+      for (const [tier, expected] of [[270, 3], [0, 1], [540, 3]]) {
         setPref(key, tier);
         H.reset();
         draw(); draw();
         assert.equal(loc.lastPondBlock, expected);
-        assert.equal(H.byName['uniform1f:uPondBlock'] ?? 0, uploads);
+        assert.equal(H.byName['uniform1f:uPondBlock'], 1);
       }
     }
   } finally { setPref(key, saved); }

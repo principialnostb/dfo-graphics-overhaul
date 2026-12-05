@@ -119,4 +119,3 @@ def build(m, z, sign):
                 (-direction,1),4.9,3 if direction<0 else 5)
     for params in _PURLINS:
         _purlin(m,z,sign,*params)
-

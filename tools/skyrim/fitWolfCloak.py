@@ -6,7 +6,7 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
 
-def cage_surfaces(cage_file):
+def fit_upper_cloak(shapes, cage_file, report_file):
     cage = json.load(open(cage_file, encoding='utf-8'))
     inverse = Matrix(cage['matrix']).inverted()
     def make_tree(helmet=False):
@@ -27,11 +27,7 @@ def cage_surfaces(cage_file):
                         b,c = c,b
                 triangles.append((a+offset,b+offset,c+offset))
         return BVHTree.FromPolygons(points, triangles, all_triangles=True)
-    return make_tree(), make_tree(True)
-
-
-def fit_upper_cloak(shapes, cage_file, report_file):
-    body, helmet = cage_surfaces(cage_file)
+    body, helmet = make_tree(), make_tree(True)
     def weight(z):
         t = min(1, max(0, (z-88)/23))
         return t*t*(3-2*t)

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixtureHidden, tilesHideBounds, withFixtureDepth } from '../../src/render/fixtureDepth.js';
+import { drawCampScene } from '../../src/scenes/campfireVisual.js';
 import { identity } from '../../src/world/mat4.js';
 
 function snapshot() {
@@ -31,4 +32,17 @@ test('exterior fixtures use the world depth buffer without a CPU readback', () =
     return marker;
   });
   assert.equal(result, marker);
+});
+
+test('both dungeon hosts submit billboard fixtures inside the main world destination', () => {
+  let scoped = false;
+  const seen = [], batches = [], right = [1,0,0], up = [0,1,0];
+  const renderer = {
+    withWorldFixtureDestination(draw) { scoped = true; try { draw(); } finally { scoped = false; } },
+    drawBillboards(...args) { assert.equal(scoped, true); seen.push(args); },
+  };
+  const camps = {draw(r) { assert.equal(r, renderer); assert.equal(scoped, false); }, drawFlames() { assert.equal(scoped, false); }};
+  drawCampScene(renderer, {camps}, batches, right, up);
+  assert.deepEqual(seen, [[batches, right, up]]);
+  assert.equal(scoped, false);
 });

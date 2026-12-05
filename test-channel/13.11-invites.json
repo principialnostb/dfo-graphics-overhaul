@@ -24,16 +24,19 @@
     "revoked": true
   },
   {
-    "hash": "216fdddd89eaa98c1c8ca2c681f5fb63c348d525129cf725a1fa1dd5da79f762",
-    "label": "Dmitry Tkach"
+    "hash": "c2b05ce6d3840d92998e2f644454fa25d9849e9bdc421574309eb99be7463d63",
+    "label": "Dmitry Tkach",
+    "revoked": true
   },
   {
-    "hash": "c4dfddbf03c1d80d44b654ce6d62406a4db1befe4ca072b8ffbf27eae435e844",
-    "label": "Lattymoy"
+    "hash": "96d2151580feff69e4a5b8b1974cde3bd82f7165c1c21accb8b152a3b27a7745",
+    "label": "Lattymoy",
+    "revoked": true
   },
   {
-    "hash": "dd0f46e76a5a408a69ec47a760b318838373196f8545a221e7c06916f6436cca",
-    "label": "Daniil Ribal"
+    "hash": "b3ce4e7f7ee0668a00a9193b09322ad41011672edf8746b59976cec8132a8d6b",
+    "label": "Daniil Ribal",
+    "revoked": true
   },
   {
     "hash": "9cc792d6c5c907c6a5100f022d8b16c44c5257be15a77c4c5b313221774962ef",
@@ -50,7 +53,37 @@
     "label": "Darya Tah"
   },
   {
-    "hash": "b9385b9e02f65c91a8b47fae063ef00433e9e19b10f227d5aa6ca1c61fc610cc",
-    "label": "TestPC1"
+    "hash": "1545dc6b9567e3a525909527d6d3bb7eb9a165792f54911f3f66abceb85f54e7",
+    "label": "TestPC1",
+    "revoked": true
+  },
+  {
+    "hash": "d729cec466053ac43f74946a2eecc5b0d54d39d2b19b0e129cf80c519aa6a0bb",
+    "label": "DEIMOS"
+  },
+  {
+    "hash": "f908d177205663c504066dbd9ae91e9a68e1e07daef87157f694e86df4713663",
+    "label": "DESHAH"
+  },
+  {
+    "hash": "a8d1cfd9ad736322cb299237ea60e7d9fee719a8505e2c0f38b577c60568da92",
+    "label": "YobaMashine"
+  },
+  {
+    "hash": "253bd3ee4d61077f6cea1b159340116104085cd97ea3ff4771e923935ee6c150",
+    "label": "KRblCA",
+    "revoked": true
+  },
+  {
+    "hash": "1be467ca61eca52f4ad931eae6a41fa2e447af973dc924e0020f6870585a0d23",
+    "label": "Xarorani"
+  },
+  {
+    "hash": "48198e48086e9a57a829cbba67eae33f951710b76f49840a04b72c1cef5c3eff",
+    "label": "Jinx"
+  },
+  {
+    "hash": "4ebc1b45849f510da37beebab08a846dd25abe1df6582d30de0ea61243ee809c",
+    "label": "Teckil"
   }
 ]

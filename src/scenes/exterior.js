@@ -1179,7 +1179,7 @@ export async function bootExterior(canvas, renderer, params, status) {
   // (no terrain nature: DFU's terrain variety is never theirs), one set in world space (this host has no floating origin).
   // The season is installed once, before the flats (above), and this host holds its handles for its life.
   const lowPolyTrees = modSetting('low-poly-trees', 'Enabled') && params.get('trees') !== 'off' ? createLowPolyTrees({
-    renderer, getTexture, villageTrees: true,
+    renderer, getTexture,
     seasonal: seasons ? { key: (a) => (seasons.lookup(a, 1) ? `s${seasons.installedSeason}.${seasons.generation}` : ''), picture: (a, r) => seasons.lookup(a, r)?.texture ?? null, generation: () => seasons.generation } : null,   // AUDIT LPT C2: the season only where it re-skins the tree's own archive (world.js)
   }) : null;
   const lptHandles = [], lptGroups = [], lptSway = new Map(), lptWindfall = new Map();   // WINDFALL1: and its share under Windfall's law
@@ -6198,7 +6198,7 @@ export async function bootExterior(canvas, renderer, params, status) {
         const seat = town.seat(_livePersons.length);
         seat.person = person; seat.pos = person.pos;
         _livePersons.push(seat);
-        if (_folkOn) folkStreet.offer(folkActor(person, batch.origin, population.race, person.guard ? watchColors : null), batch);   // MWNPC7: a walker offered their body
+        if (_folkOn) folkStreet.offer(folkActor(person, batch.origin, population.race), batch);   // MWNPC7: a walker offered their body
         else batch.castOnly = false;
         personBatches.push(batch);
       }

@@ -122,4 +122,3 @@ test('the parked cart selector is restricted to the placed shop cart record', ()
   assert.equal(isHelbenarShopCart({ ...parked, recordIndex: 0 }, block), false);
   assert.equal(isHelbenarShopCart({ ...parked, matrix: trs(58, .675, 48.15, 0, 0, 0) }, block), false);
 });
-

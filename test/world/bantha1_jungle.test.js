@@ -559,9 +559,9 @@ test('AUDIT BANTHA1 HAZE-1: every program a module under src/render exports comp
       const key = `${f.slice(join(ROOT, 'src').length + 1).split('\\').join('/')} ${k}`;
       if (PREPROCESSED.has(key)) continue;
       n++;
-      // The character program always receives the normal and lighting helpers from the renderer.
-      const program = key === 'render/enhancedLighting.js EL_CHAR_FS' ? skinFaceFs(v) : v;
-      try { glslFunctions(program.replace(/^[\s\S]*?#version[^\n]*\n/, ''), {}, { eager: true }); } catch (e) { bad.push(`${key}: ${String(e.message).split('\n')[0]}`); }
+      // The character lane is a fragment template. Compile the face-normal and hair helpers installed by Renderer.
+      const shader = key === 'render/enhancedLighting.js EL_CHAR_FS' ? skinFaceFs(v) : v;
+      try { glslFunctions(shader.replace(/^[\s\S]*?#version[^\n]*\n/, ''), {}, { eager: true }); } catch (e) { bad.push(`${key}: ${String(e.message).split('\n')[0]}`); }
     }
   }
   assert.deepEqual(bad, []);
@@ -917,7 +917,7 @@ test('BANTHA1 the switch: the Jungle of Bantha row on the enhanced skin, on by d
     assert.equal(jungleOn(''), false, 'the row is the switch');
     assert.equal(jungleOn('?online=1'), true, 'online: the room\'s jungle');
     setPref('banthaJungle', true); setUiSkin('classic');
-    assert.equal(jungleOn(''), true, 'the landscape setting applies on the Classic interface');
+    assert.equal(jungleOn(''), false, 'offline, the classic skin keeps DFU\'s rainforest');
     assert.equal(jungleOn('?online=1&jungle=off'), true);
   } finally { setUiSkin(skin); setPref('banthaJungle', pref); }
   assert.equal(onlineForcedPref('banthaJungle', '?online=1'), true);

@@ -122,7 +122,7 @@ export const meetsOf = (meets, landforms) => (meets?.length ? meets.map((m) => (
  *  ACROSS-EDGE the meets they took, which its ghost rows take too - one place, so no grid job leaves them behind. */
 export const gridGround = (p) => ({ px: p.px, py: p.py, samples: p.samples, meets: p.meets ?? null });
 
-export function generatePixelTerrain({ woods, px, py, stride = 1, tilemap, locationRect = null, hasLocation = false, climateType, roads = null, sites = null, beyond = null, climates = null, wod = null, forests = null, landform = false, ecotone = null, bed = false, flattenAt = null, jungle = null, lands = null, about = null }) {
+export function generatePixelTerrain({ woods, px, py, stride = 1, tilemap, pondsOn = true, locationRect = null, hasLocation = false, climateType, roads = null, sites = null, beyond = null, climates = null, wod = null, forests = null, landform = false, ecotone = null, bed = false, flattenAt = null, jungle = null, lands = null, about = null }) {
   // LANDFORM1-3: built from the network THIS kernel holds - the one the painter below paints - so the cut and the paint
   // are the same roads; restrideGrid's ghost rows take the same landforms, so the edge normals read the shaped ground.
   // LANDFORM4: and the sites this kernel holds (landforms.js landformSites, the client's to hand both threads); LANDFORM6:
@@ -174,7 +174,7 @@ export function generatePixelTerrain({ woods, px, py, stride = 1, tilemap, locat
   // road tile lands over a known ground type and the marching squares
   // blend around it. `roads` is null in a solo build with no network
   // loaded and the pipeline is then byte-for-byte what it was.
-  const pondStamp = bed && hasLocation ? tilemap.slice() : null;
+  const pondStamp = pondsOn && bed && hasLocation ? tilemap.slice() : null;
   const tileData = generateTileData(classic ?? samples, px, py);
   // GRASS-PATH1: the painter's own record of which tiles it wrote, so
   // the grass placer can keep off a path it cannot name by record.

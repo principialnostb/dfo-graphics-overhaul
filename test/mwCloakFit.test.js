@@ -43,7 +43,7 @@ test('cloakSheet exact queries retain both layers where the cloak folds over its
 });
 
 
-test('the static cloak fit includes bent-knee stances with either lead leg', () => {
+test('cloak fit pose envelope includes bent-knee stances with either lead leg', () => {
   const poses = CLOAK_STILL_POSES;
   const leftLead = poses.some((pose) => pose['bip01 l thigh']?.[1] === 20
     && pose['bip01 r thigh']?.[1] === -20

@@ -8,14 +8,6 @@
 // slots and shadows, the plate skirt's slot, and the switch. How the plate is rigged and worn - skinned at bake time,
 // as retail's armour is - is test/formats/morrowind/mwsteel4.test.js's (MW-STEEL4, which retired MW-STEEL1-3's runtime fit and solve).
 import { test } from 'node:test';
-import { setPref } from '../../src/systems/uiPrefs.js';
-import { MOD_PACKS } from '../../src/systems/enhancedModCatalog.js';
-import { modResourceGlob } from '../../src/systems/enhancedModResources.js';
-
-for (const pack of MOD_PACKS.filter((p) => p.group === 'bodies')) {
-  modResourceGlob('../../Mods/**/*', { [`../../Mods/${pack.folder}/test.nif`]: 'test-url' });
-}
-setPref('modelCustomization', true);
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -47,7 +39,7 @@ const SET = [102, 103, 104, 105, 106, 107, 108].map((templateIndex) => ({ templa
 
 test('MW-STEEL1: every shipped mesh and texture is re-made from the committed sources byte for byte, and read back as the port reads it', () => {
   const pngs = Object.fromEntries(Object.entries(TEXTURES).map(([t, p]) => [t, raw(p)]));
-  const baked = bakeSteelPlate({ set: raw(SOURCE.set), openHelm: raw(SOURCE.openHelm), pngs, skeleton: raw(RETAIL_SKELETON) });   // MW-STEEL4: skinned in retail's bind; MW-STEEL5: two sources
+  const baked = bakeSteelPlate({ set: raw(SOURCE.set), openHelm: raw(SOURCE.openHelm), pngs, skeleton: raw(RETAIL_SKELETON) });   // Skinned in retail's bind; MW-STEEL5: two sources
   assert.deepEqual(baked.pieces.map((p) => p.id), ['cuirass', 'skirt', 'pauldron_right', 'pauldron_left', 'gauntlet_right', 'gauntlet_left',
     'greave_right', 'greave_left', 'boot_right', 'boot_left', 'helm_open', 'helm_closed']);
   assert.deepEqual(baked.textures.map((t) => t.tex), ['cuirass', 'pauldron', 'gauntlet', 'greave', 'boot', 'helm', 'visor', 'skirt']);
@@ -72,8 +64,8 @@ test('MW-STEEL1: every shipped mesh and texture is re-made from the committed so
 });
 
 test('MW-STEEL1: the sources are Mac\'s exports less the Morrowind body they were fitted on - held to their bytes, and refused when a piece is not where it was read', () => {
-  assert.equal(sha(SOURCE.set), '4a68e08da934267f7675fb19af441d4ec8dac58274a1e27a77e46650754ea303');   // MW-STEEL5: Mac's steel_armor.fbx as it came
-  assert.equal(sha(SOURCE.openHelm), 'f51a41c3d3a150c4ee46e012ddb6ce52fa3b816b9e4fbb717bc3901acf2d0a58');   // MW-STEEL5: the open helm alone, out of MW-STEEL2's source
+  assert.equal(sha(SOURCE.set), '4a68e08da934267f7675fb19af441d4ec8dac58274a1e27a77e46650754ea303');   // Mac's steel_armor.fbx as it came
+  assert.equal(sha(SOURCE.openHelm), 'f51a41c3d3a150c4ee46e012ddb6ce52fa3b816b9e4fbb717bc3901acf2d0a58');   // The open helm alone, out of MW-STEEL2's source
   for (const [name, bytes] of [['set', raw(SOURCE.set)], ['open helm', raw(SOURCE.openHelm)]]) {
     for (const ref of Object.values(REFERENCE_PARTS)) assert.equal(meshModelNames(bytes).includes(ref), false, `the ${name} source carries no ${ref}`);
     assert.equal(bytes.includes(Buffer.from('tx_b_n_breton')), false, `the ${name} source names no Morrowind body texture`);
@@ -140,7 +132,7 @@ test('MW-STEEL1: Steel alone wears the plate - the seven classic pieces; Silver 
   assert.deepEqual(mwItemReport([R('steel_helmet')]).find((r) => r.item === 'Silver Helm').found, ['steel_helmet']);
 });
 
-test('MW-STEEL1: the set composes into retail\'s slots - the breastplate the cuirass, a gauntlet its hand over its wrist and forearm, a boot its foot over its ankle, a pauldron over its upper arm, the helm the HAIR (the closed one over the head)', () => {
+test('MW-STEEL1: the set composes into retail\'s slots - the breastplate the cuirass, a gauntlet its hand over its wrist and forearm, a boot its foot over its ankle and knee, a pauldron over its upper arm, the helm the HAIR (the closed one over the head)', () => {
   const worn = composeWornArmor({ pieces: SET, armors: [], bodyPool: [] });
   assert.deepEqual(worn.notes, []);
   assert.deepEqual(worn.adds.map((a) => [a.partName, a.model]), [
@@ -151,7 +143,7 @@ test('MW-STEEL1: the set composes into retail\'s slots - the breastplate the cui
     ['right pauldron', 'steel_plate_pauldron_right.nif'], ['left pauldron', 'steel_plate_pauldron_left.nif'],
   ]);
   assert.deepEqual(worn.shadows, ['head', 'hair', 'chest', 'hand:right', 'hand:left', 'wrist:right', 'wrist:left', 'forearm:right', 'forearm:left',
-    'upperarm:right', 'upperarm:left', 'foot:right', 'foot:left', 'ankle:right', 'ankle:left', 'upperleg:right', 'upperleg:left'],
+    'upperarm:right', 'upperarm:left', 'foot:right', 'foot:left', 'ankle:right', 'ankle:left', 'knee:right', 'knee:left', 'upperleg:right', 'upperleg:left'],
   'MW-FIT1: the closed helm hides the head and each pauldron its upper arm; the skirt shadows nothing - the groin skin stays under it, as ARMO_PART\'s skirt row says');
   assert.equal(composeWornArmor({ pieces: SET, armors: [], bodyPool: [], helmStyle: 'open' }).shadows.includes('head'), false, 'the open helm shows the face - the head is left');
   // MW-STEEL2: the plate skirt is the Steel Cuirass's second part - Morrowind's skirt slot, which hides no skin
@@ -166,7 +158,7 @@ test('MW-STEEL1: the set composes into retail\'s slots - the breastplate the cui
 });
 
 test('MW-STEEL1: the Steel Helm switch picks the helm - closed by default, open on asking, and anything else is the default', () => {
-  assert.deepEqual(STEEL_HELM_STYLES, ['closed', 'open']);
+  assert.deepEqual(STEEL_HELM_STYLES, ['closed', 'open', 'horned']);   // MW-HORN1: the horned helm
   assert.equal(STEEL_HELM_DEFAULT, 'closed', 'Mac\'s answer: closed by default');
   const helm = (helmStyle) => composeWornArmor({ pieces: [SET[5]], armors: [], bodyPool: [], helmStyle }).adds.map((a) => a.model);
   assert.deepEqual(helm(undefined), ['steel_plate_helm_closed.nif']);
@@ -180,12 +172,11 @@ test('MW-STEEL1: the Steel Helm switch picks the helm - closed by default, open 
   assert.equal(FEATURE_PREF_DEFAULTS.mwSteelHelm, undefined, 'an unset pref is the default helm (helm(undefined) above)');
   // read where the worn set is composed
   const fp = sourceText('src/combat/fpArm.js');
-  assert.ok(fp.includes("const helmStyle = ownHeads ? getPref('mwSteelHelm') : undefined;"));
-  assert.ok(fp.includes("const looks = ownHeads ? getPref('mwArmorLooks') : null;"));
-  assert.ok(fp.includes("const cloakLooks = ownHeads ? getPref('mwCloakLooks') : null;"));
-  assert.match(fp, /bodyPool: parts, female, colourOf, helmStyle, looks,/);
-  assert.match(fp, /bodyPool: parts, female, colourOf: probe, helmStyle, looks,/);
+  assert.match(fp, /const helmStyle = getPref\('mwSteelHelm'\);/);
+  assert.match(fp, /bodyPool: parts, female, colourOf, helmStyle, looks: getPref\('mwArmorLooks'\)/);   // PIN MOVED (LOOK-VARIANTS): the pieces' looks beside it
+  assert.match(fp, /bodyPool: parts, female, colourOf: probe, helmStyle, looks: getPref\('mwArmorLooks'\)/);
   const menu = sourceText('src/ui/enhanced/enhancedMenu.js');
   assert.doesNotMatch(menu, /mwSteelHelm: rebuildMorrowindBody/, 'the inventory rebuilds for a look (lookVariants.js rebuildForLook), not a tile');
+  assert.match(menu, /set: \(i\) => \{ \(c\.write \?\? \(\(v\) => setPref\(c\.key, v\)\)\)\(c\.tiers\[i\]\[0\]\); TILE_AFTER\[c\.key\]\?\.\(\); \} \};/, 'a choice\'s write takes its after-step too');
 });
 

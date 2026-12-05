@@ -43,4 +43,3 @@ export function groundCreaturePose(foe, now) {
   }
   return {clip, frame: clips[clip][0] + offset};
 }
-

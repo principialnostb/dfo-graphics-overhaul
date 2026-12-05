@@ -100,7 +100,7 @@ import { statsHunt } from '../bounty/huntRank.js';   // HUNTERS-MARK (Bounty-Boa
 import { statsVillainy } from '../pvpVillainBar.js';   // PVP-VILLAIN
 import { fpArm, hasDaggerfallArrows } from '../../combat/fpArm.js';
 import { dressStanding } from '../../systems/clothingStanding.js';   // DRESS1 (2026-09-30, Discord): the Standing page's Dress line
-import { questRail, shelvedRail, unloggedRail, journalLines, questTitleOf, QUEST_URGENT_SECONDS, remainWords } from '../quest/questRail.js';   // MAC-K2: the ONE quest walk, shared with the chronicle
+import { questRail, shelvedRail, unloggedRail, journalLines, questTitleOf, QUEST_URGENT_SECONDS, remainWords } from '../quest/questRail.js';   // The ONE quest walk, shared with the chronicle
 import { qlObjectivesBlock, qlOfferDetail, offerRowWords, qlLineDetail, lineStateWords, qlLadderDetail } from '../questlines/qlJournal.js';   // QL2: a stamped quest's objectives, choices and outcome; the rewards waiting
 import { lineStepOf } from '../../systems/questlines/qlLines.js';   // QL-OFFERED: a questline's step drawn under its line, never as a side quest
 import { TITLE_TEXT } from '../playerBadge.js';   // QL12: the title a questline earns, in the badge's own words
@@ -159,7 +159,6 @@ import { YARD_RANGE_TIERS, yardRangeOf } from '../../net/yardRange.js';   // YAR
 import { replacementCount } from '../../systems/musicReplacement.js';   // M-EXT: the packs card reports what the pick covers
 import { midiOutSupported, midiOutDenied, midiOutName, midiOutputs, setMidiOut, nextMidiOut, MIDI_OUT_PREF } from '../../systems/midiOut.js';   // MIDI-OUT1: the Audio tab's device row
 import { brandMark } from '../brandMark.js';   // INTRO2: Mac's supplied logo, shared with the final splash
-import { helbenarBackdrop } from './helbenarBackdrop.js';
 import { titleHeld } from '../intro/titleHeld.js';   // TITLE-DOOR: the film's held title, the boot home's ground
 import { soundReplacementCount } from '../../systems/soundReplacer.js';   // SNDREP1: the sound pack's count
 import { textureReplacementCount, bundleTextureCount } from '../../systems/textureReplacement.js';   // M-TEX: and the texture half; DFMOD1: and the bundles'
@@ -253,7 +252,6 @@ import '../../systems/featureLanes.js';   // FT18: the wind, the quick slots and
 // ACC1e: the account card at the head of the Online pane - the flow
 // thinks (ui/accountFlow.js, node-drivable), this draws it
 import { AccountFlow } from '../accountFlow.js';
-import { installOfficialSession, realmAccount } from '../../net/officialSession.js';
 import { accountCard } from './enhancedAccount.js';
 import { skinCard } from '../skinCard.js';   // DISC23-B2: the skin, on the profile
 import { startCharacterStage } from '../../render/characterStage.js';   // PROFILE-SLOTS: the character on its stage, on the profile
@@ -1214,34 +1212,16 @@ function closeAccount() {
 }
 /** COLLECTIONS-II: THE ONE CONSTRUCTION of an account flow (Home.md, THE ONE CONSTRUCTION SEAM) - the account card's,
  *  and the Collections page's that reads the wardrobe and wears from it (ui/collections/wardrobePart.js). */
-const activeRealmAccount = () => serviceBase(appStorage()).replace(/\/$/, '') === 'https://accounts.daggerfalljs.dev' ? realmAccount : null;
-const newAccountFlow = (onChange) => (activeRealmAccount()?.AccountFlow ?? AccountFlow)({ io: { fetch: (...a) => globalThis.fetch(...a), base: serviceBase(appStorage()) }, storage: appStorage(), onChange });
-// Only the public account and online panes depend on the release client.
-function waitForRealm(host) {
-  if (realmAccount || serviceBase(appStorage()).replace(/\/$/, '') !== 'https://accounts.daggerfalljs.dev') return false;
-  const message = el('p', null, t('menu.realm.loadingClient', 'Loading online client…'));
-  host.append(message);
-  installOfficialSession().then(() => {
-    if (host.isConnected) render();
-  }).catch(error => {
-    message.textContent = t('menu.realm.clientFailed', 'Could not load the online client.');
-    console.error('[realm]', error);
-    const retry = el('button', null, t('menu.realm.retryClient', 'Retry'));
-    retry.onclick = () => location.reload();
-    host.append(retry);
-  });
-  return true;
-}
+const newAccountFlow = (onChange) => AccountFlow({ io: { fetch: (...a) => globalThis.fetch(...a), base: serviceBase(appStorage()) }, storage: appStorage(), onChange });
 function accountBody() {
   const host = el('div', 'acctmount');
-  if (waitForRealm(host)) return host;
   const fresh = !acctFlow;
   if (fresh) acctFlow = newAccountFlow(() => acctPaint?.());
   // PROFILE-MENU: the card's plate wears the corner mark's portrait and says whose face it is - the same character
   // the mark shows (profileCharacter), its face asked for as a COPY (the mark and a save tile may draw this very face)
   injectNameStyle(document);   // PROFILE-SLOTS: the plate over the character's stage wears the world's name sheet
   const save = profileCharacter();
-  const card = (activeRealmAccount()?.accountCard ?? accountCard)(document, acctFlow, {
+  const card = accountCard(document, acctFlow, {
     onClose: closeAccount,
     face: save ? loadFace(save, { scale: 2, copy: true }) : null,
     character: save ? `Playing ${characterLine(save)}` : null,
@@ -1353,7 +1333,6 @@ function accountWindow() {
 // head and the relay to join ride the prefs shelf. The action boots
 // the world host with ?online beside ?load (main.js).
 function paneOnline(body) {
-  if (waitForRealm(body)) return;
   // ═══ ACC1h: THE PANE IS THE TILES ══════════════════════════════════
   //
   // Mac: "So the online pane should just be the new save panels,
@@ -4895,13 +4874,11 @@ function renderHome() {
   // Escape is a billboard), a scrim instead of the opaque night.
   const paused = mode === 'pause';
   // TITLE-DOOR (2026-10-27, the owner: "we use the intro title screen as the landing pad itself"): the boot door's face
-  // keeps the doors in a row under the title mark after the film lands (uiCalmStyle.js TITLE_DOOR_CSS).
+  // over the film's held title - no sky (the map is the ground), no wordmark (the film's mark is the masthead); the doors
+  // stand in a row under the mark (uiCalmStyle.js TITLE_DOOR_CSS)
   const title = onTitle();
-  const showBackdrop = twoQuestionDoor();
   const home = el('div', `px-home${paused ? ' px-over' : ''}${title ? ' px-title' : ''}`);
-  // The enhanced door uses the Helbenar illustration in place of DaggerfallStartWindow's native start image.
-  if (showBackdrop) home.append(helbenarBackdrop(home.ownerDocument));
-  else if (!paused && !title) {
+  if (!paused && !title) {
     const ground = document.createElement('canvas');
     ground.className = 'px-ground';
     const vw = () => globalThis.innerWidth ?? 1280;
@@ -4920,7 +4897,7 @@ function renderHome() {
     }
     home.append(ground);
   }
-  if (!title && !showBackdrop) home.append(el('div', 'px-vignette'));
+  if (!title) home.append(el('div', 'px-vignette'));   // TITLE-DOOR: the film draws its own
 
   // PX3: PAUSE IS A WINDOW, NOT A SECOND MAIN MENU (Mac's reference:
   // Skyrim's journal - a framed panel with tabs over the paused game).
@@ -4998,14 +4975,11 @@ function renderHome() {
     else if (shopOpen) {
       // SHOP: the shop's window, on the hourglass's own stage; its flow is the visit's, read on its first open
       const shstage = el('div', 'px-stage px-timersstage px-shopstage');
-      const waiting = waitForRealm(shstage);
-      if (!waiting) {
-        shopView = shopWindow(document, { flow: shopFlowOf, keep: shopKeep, onClose: closeShop, focus: shopFocusIn, wearer: shopBody, now: shopNow });
-        shopFocusIn = false;
-        shstage.append(shopView.root);
-      }
+      shopView = shopWindow(document, { flow: shopFlowOf, keep: shopKeep, onClose: closeShop, focus: shopFocusIn, wearer: shopBody, now: shopNow });
+      shopFocusIn = false;
+      shstage.append(shopView.root);
       home.append(shstage);
-      closeOnOutsideTap(home, waiting ? '.px-shopstage' : '.px-shopwin', closeShop, { swallow: true });
+      closeOnOutsideTap(home, '.px-shopwin', closeShop, { swallow: true });
       for (const n of [stage, home.querySelector?.('.px-profile'), mark, envelope, laurel, gem]) n?.setAttribute?.('inert', '');
     }
     // OT1 (Mac: "tapping outside of any UI closes the UI"): a tap on the
@@ -5030,12 +5004,10 @@ function renderHome() {
   }
 
   const stage = el('div', 'px-stage');
-  if (!title && !showBackdrop) {
+  if (!title) {   // TITLE-DOOR: on the title the film's mark is the masthead
     const mark = el('h1', 'px-wordmark');
     mark.append(brandMark());
     stage.append(mark);
-  }
-  if (!title) {
     const rule = el('div', 'px-rule');
     rule.append(el('span', 'px-gem'));
     stage.append(rule);
@@ -5092,7 +5064,7 @@ function renderHome() {
 
 /** UI-CALM: the two-question door stands on the enhanced front door alone (the classic skin's door keeps its list). */
 const twoQuestionDoor = () => mode === 'boot' && sections === SECTIONS_BOOT;
-/** TITLE-DOOR: the boot door's home in the layout used once the film lands (ui/intro/introScreen.js land). */
+/** TITLE-DOOR: the boot door's home, standing on the film's held title (ui/intro/introScreen.js land) - either skin's. */
 const onTitle = () => mode === 'boot' && section === 'home' && titleHeld();
 
 /**
@@ -5328,7 +5300,7 @@ function pauseHoldings(body) {
     companions: (d) => drawCompanionsPage(d, render, { ...kit, kindName: enemyDisplayName, here: swornBodyOf, stars: typeof hooks.openRevenantStars === 'function' ? hooks.openRevenantStars : null }),   // COMPANION-ROSTER - RVN-STARS: a sworn one's stars, over this window
     revenants: (d) => drawRevenantsPage(d, render, { ...kit, player: playerEntity, kindName: enemyDisplayName }),   // REVENANT-PAGE
     stores: (d) => drawStoresPage(d, render, kit),   // PROF1
-    collections: (d) => !waitForRealm(d) && drawCollectionsPage(d, render, { ...kit, player: playerEntity, account: newAccountFlow }),   // COLLECTIONS: the codex and the cards - COLLECTIONS-II: and the account's wardrobe, read through its own flow
+    collections: (d) => drawCollectionsPage(d, render, { ...kit, player: playerEntity, account: newAccountFlow }),   // COLLECTIONS: the codex and the cards - COLLECTIONS-II: and the account's wardrobe, read through its own flow
   }[holdSec];
   draw?.(detail);
   wrap.append(detail);

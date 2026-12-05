@@ -203,7 +203,7 @@ test('WATER1: the shader - the terrain\'s own grid lifted, the corner lookup by 
 
 test('WATER1: the renderer - one program, the deck\'s shadow key, and a draw state that blends over the ground it is lifted from', () => {
   const r = rd('src/render/renderer.js');
-  assert.match(r, /import \{ WATER_SURFACE_VS, waterSurfaceFs(?:, waterUniforms)? \} from '\.\/waterSurface\.js';/);
+  assert.match(r, /import \{ WATER_SURFACE_VS, waterSurfaceFs \} from '\.\/waterSurface\.js';/);
   // WATER-NEXT 2: the pass is three bodies - the list's, the frame block both waters take, the rows' draw state
   const part = (head) => { const at = r.slice(r.indexOf(head)); return at.slice(0, at.indexOf('\n  }\n')); };
   assert.match(r, /import \{ packWaterMask, WATER_DRAW_MASK_TABLE \} from '\.\.\/world\/water\/waterCorners\.js';/, 'MAC2: the corner table\'s one home is the world leaf the player\'s feet share - WATER-DRAW1: and the PASS takes the draw\'s half of it, not the feet\'s');

@@ -3,31 +3,11 @@ import { boundsOf } from '../../render/bounds.js';
 import { rebuildNormals } from './mwCloakPhysics.js';
 import { equipmentBoneSide, fitGarmentToSurfaces, garmentFitSurfaces } from './mwSkinTransfer.js';
 
-const ARM_SLOTS = new Set(['clavicle', 'upperarm', 'forearm', 'wrist', 'hand']);
-const PLATE_MORPH_SLOTS = new Set(['chest', 'groin', 'upperleg', 'knee', 'ankle', 'foot', ...ARM_SLOTS]);
-
 // Departure from DFU PaperDoll.Refresh: equipment fits the wearer's posed 3D surface.
 // Body sections remain available to the fit even when a garment covers them.
 export function configureEquipmentFit(pieces, part, sources) {
   for (const piece of pieces) {
     piece.morphSlot = part.morphSlot;
-    if (part.fitTo === 'chest' && part.skinFrom?.length && part.partName === 'cuirass') {
-      // The jerkin is bound from chest to knees. Its leather hem overlaps
-      // the hips even when the underlying groin remains visible below it.
-      piece.prepareClearance = 'jerkin';
-      piece.morphFrameSources = sources;
-      piece.bodyClearance = { sources: sources.filter(source => source.fitSlot === 'groin'),
-        clearance: 1.3, maxDistance: 5, maxPush: 3.5 };
-      continue;
-    }
-    if (part.fitMode === 'posedClearance' && ARM_SLOTS.has(part.morphSlot)) piece.prepareClearance = 'armGuard';
-    // Fit shells around the same joint axes as the skin. A thigh's bounding
-    // sphere measures mostly its length, even when its cross-section doubles.
-    if (part.fitMode === 'rigid' && PLATE_MORPH_SLOTS.has(part.morphSlot)) {
-      piece.prepareClearance = ARM_SLOTS.has(part.morphSlot) ? 'armGuard' : 'armour';
-      piece.morphFrameSources = sources;
-      continue;
-    }
     if (!sources.length || !piece.indices?.length) continue;
     const side = part.fitBothSides ? null : equipmentBoneSide(piece.bone);
     if (part.fitMode === 'rigid') {
@@ -54,12 +34,12 @@ export function configureEquipmentFit(pieces, part, sources) {
 }
 
 export function poseEquipmentMorph(pieces, morph, ctx) {
-  const skin = pieces.filter((p) => isMorphedBodySlot(p.slot) && p.positions?.length && !ctx.fittedSources?.has(p));
+  const skin = pieces.filter((p) => isMorphedBodySlot(p.slot) && p.positions?.length);
   const worn = pieces.filter((p) => (p.morphSlot || p.rigidBodySources || p.bodyClearance) &&
     p.positions?.length && !ctx.fittedSources?.has(p));
   const donors = new Map();
   for (const piece of worn) {
-    for (const batch of piece.morphFrameSources ?? piece.rigidBodySources ?? piece.bodyClearance?.sources ?? []) {
+    for (const batch of piece.rigidBodySources ?? piece.bodyClearance?.sources ?? []) {
       if (!donors.has(batch)) donors.set(batch, poseDonor(batch, ctx));
     }
   }

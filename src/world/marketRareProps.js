@@ -660,4 +660,3 @@ export async function buildRareMarketNif(archive, material, id, archives) {
   const paint = gardenCropAtlas(slots, slot => textures.get(slot) ?? (slot < 10 ? bank.get(slot) : skin(slot)), options.columns);
   return { mesh: fitGardenCrop(raw, archive, material, slots, options), paint };
 }
-

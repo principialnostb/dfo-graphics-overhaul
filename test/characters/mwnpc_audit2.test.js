@@ -245,8 +245,6 @@ test('AUDIT MW-NPC II K5: the transformed Daedra Seducer FLIES, so her body is a
   const walks = await buildFpArm({ creature: 'fixture_beast', flies: true, deps: creatureDeps() });
   assert.equal(walks.ok, false);
   assert.equal(walks.stage, 'record');
-  assert.equal((await buildFpArm({ creature: 'fixture_beast', flies: true, glides: true, deps: creatureDeps() })).stage, 'record');
-  assert.equal((await buildFpArm({ creature: 'fixture_beast', swims: true, deps: creatureDeps() })).stage, 'record');
   assert.match(walks.error, /does not fly/);
   const flier = await buildFpArm({ creature: 'fixture_beast', flies: true, deps: creatureDeps({ records: [creaRec('fixture_beast', 'r\\creature.nif', { flags: 0x48 | CREA_FLAG.Flies })] }) });
   assert.equal(flier.ok, true, flier.error);

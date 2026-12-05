@@ -62,4 +62,3 @@ export function compactOpaqueMipLevels(image, transfer = false) {
   packOpaqueMipLevels(image);
   return transfer ? image : adoptOpaqueMipLevels(image);
 }
-

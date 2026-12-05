@@ -18,9 +18,7 @@ const entries = new WeakMap();
 
 // Keep the billboard as the light/interaction owner and classic fallback.
 export function rememberCampfireBatch(batch, centers) {
-  // Roadside NPC camps use an animated billboard key such as "1#0".
-  const fire = batch.archive === FIRE_FLAT.archive &&
-    (batch.record === FIRE_FLAT.record || (typeof batch.record === 'string' && batch.record.split('#', 1)[0] === String(FIRE_FLAT.record)));
+  const fire = batch.archive === FIRE_FLAT.archive && batch.record === FIRE_FLAT.record;
   if (fire && centers.length && morrowindWorldVisualEnabled('enhancedCampfire')) prepareCampfireFlames();
   if (fire || torchKind(batch.archive, batch.record) || fixtureRecord(batch.archive, batch.record) !== null) {
     const previous = entries.get(batch);

@@ -23,6 +23,8 @@ import { createExteriorFoes } from '../../src/scenes/exteriorFoes.js';
 import { PeerBodies } from '../../src/net/peer/peerBodies.js';
 import { ENEMY_BASICS } from '../../src/characters/enemy/enemyBasics.js';
 
+import { getPref, setPref } from '../../src/systems/uiPrefs.js';
+
 const rd = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const close = (a, b, tol = 2e-5) => Math.abs(a - b) <= tol * (1 + Math.abs(b));
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -93,6 +95,37 @@ test('AUDIT MW-NPC A1 (MWNPC2\'s law, for the veiled): every concealed or spectr
   assert.ok(log.every((d) => d.batched));
   lane.destroy();
 });
+
+
+test('Enhanced character cards independently stand their populations or return them to billboards', async () => {
+  const lane = stubLane(batchingRenderer(), []);
+  const look = creatureLook({ mobileType: M.SkeletalWarrior });
+  const actors = [
+    ['foe', { id: 'foe', look, feet: [0, 0, -3] }],
+    ['watch', { id: 'watch', look, feet: [1, 0, -3] }],
+    ['foe', { id: 'companion', look, feet: [2, 0, -3], enemy: false }],
+  ];
+  const previous = ['enhancedEnemies', 'enhancedNpcs'].map(getPref);
+  try {
+    for (const [enemies, npcs] of [[true, true], [false, true], [true, false], [false, false], [true, true]]) {
+      setPref('enhancedEnemies', enemies);
+      setPref('enhancedNpcs', npcs);
+      for (let frame = 0; frame < 12; frame++) {
+        lane.begin();
+        for (const [slot, actor] of actors) lane.stand(slot, actor);
+        lane.end(1 / 60, [0, 0, 0]);
+        await flush();
+      }
+      lane.draw({}, { proj: null, view: null, eye: [0, 0, 0] });
+      assert.deepEqual(actors.map(([slot, actor]) => lane.has(slot, actor.id)), [enemies, npcs, npcs]);
+    }
+  } finally {
+    setPref('enhancedEnemies', previous[0]);
+    setPref('enhancedNpcs', previous[1]);
+    lane.destroy();
+  }
+});
+
 
 /** the encounter pool over a lane that records its offers and stands what it is told (mwnpc5_pool's shape) */
 const stubTex = { getSize: () => ({ width: 64, height: 100 }), getScale: () => ({ width: 0, height: 0 }), recordCount: 8 };
@@ -234,9 +267,9 @@ test('AUDIT MW-NPC D2: a Daedra Seducer in her mortal guise keeps her sprite - t
   assert.equal(isBodyFoe(her), false);
   her.mobile.specialTransformationCompleted = true;
   // PIN MOVED (AUDIT MW-NPC II K5): transformed she flies - her look asks a record that flies (mwnpc_audit2.test.js K5)
-  assert.deepEqual(creatureLook(her), { creature: ['winged twilight'], flies: true, glides: true });
+  assert.deepEqual(creatureLook(her), { creature: ['winged twilight'], flies: true });
   assert.equal(isBodyFoe(her), true);
-  assert.deepEqual(creatureLook({ mobileType: M.DaedraSeducer }), { creature: ['winged twilight'], flies: true, glides: true });
+  assert.deepEqual(creatureLook({ mobileType: M.DaedraSeducer }), { creature: ['winged twilight'], flies: true });
 });
 
 test('AUDIT MW-NPC D3: a foe\'s body is drawn the size its sprite is - an elite\'s quarter, a last stand\'s tenth, the wild giant - and the pool hands its sprite\'s size to it', () => {
@@ -265,14 +298,13 @@ test('AUDIT MW-NPC D3: a foe\'s body is drawn the size its sprite is - an elite\
   assert.equal(by(deadGiant).scale, WILD_GIANT_SIZE, 'a dead giant too');
 });
 
-test('AUDIT MW-NPC D4/D5: aquatic matches request swimming and flying matches request flight, with the Imp still in 2D', () => {
+test('AUDIT MW-NPC D4/D5: no creature that flies or swims in Daggerfall stands in a Morrowind creature that walks - the imp (a flyer; the scamp walks) and the dreugh (a swimmer) keep their sprites, as the bat, the harpy and the slaughterfish do; the table holds it for every row', () => {
   assert.ok(CREATURE_MATCH[M.Imp].miss && !CREATURE_MATCH[M.Imp].creature);
-  assert.deepEqual(creatureLook({ mobileType: M.Dreugh }), { creature: ['dreugh'], swims: true });
-  assert.deepEqual(creatureLook({ mobileType: M.Slaughterfish }), { creature: ['slaughterfish'], swims: true });
+  assert.ok(CREATURE_MATCH[M.Dreugh].miss && !CREATURE_MATCH[M.Dreugh].creature);
   for (const [t, m] of Object.entries(CREATURE_MATCH)) {
     if (!m.creature) continue;
     const b = ENEMY_BASICS[Number(t)]?.behaviour ?? 'General';
-    assert.ok(b === 'General' || b === 'Spectral' || (b === 'Aquatic' && m.swims) || (b === 'Flying' && m.flies), `mobile ${t} (${b}) is matched to ${m.creature} - a flyer or swimmer needs a Morrowind one that moves as it does`);
+    assert.ok(b === 'General' || b === 'Spectral', `mobile ${t} (${b}) is matched to ${m.creature} - a flyer or swimmer needs a Morrowind one that moves as it does`);
   }
 });
 

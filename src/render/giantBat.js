@@ -436,4 +436,3 @@ export function drawFlyingCreatures(renderer,batches) {
   if (draws.length) drawPixelatedCharacters(renderer,draws,charPixelRows('npc'),corners);
   return rest;
 }
-

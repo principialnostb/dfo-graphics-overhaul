@@ -85,4 +85,3 @@ def paint_window_bricks(sheet, brick):
         # darker mortar from the margin of the same material cell.
         tile[:8] = tile[:8]*.46 + [12,13,13]
         sheet.paste(Image.fromarray(np.uint8(np.clip(tile,0,255))), brick_cell(key))
-

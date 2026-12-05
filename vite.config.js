@@ -1,6 +1,5 @@
 import { defineConfig } from 'vite';
 import { devAssetWatch } from './scripts/devAssetWatch.mjs';
-import { ensureWolfMantleAssets } from './scripts/wolfMantleAssets.mjs';
 import { createCosmeticsHost } from './app/lib/cosmeticsServer.mjs';
 import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,18 +12,6 @@ import { noImportedTopLevelAwait } from './scripts/noTopLevelAwait.mjs';   // WE
 import { limitOpenFiles } from './scripts/openFileLimit.mjs';   // FOUNDATION F5: the assets' reads held under Windows' open-file limit (EMFILE)
 
 limitOpenFiles();
-
-// Materialize the original wearable before Vite indexes the NIFs, DDS maps
-// and inventory pictures. Worker builds share these files with the main build.
-function wolfMantleAssets() {
-  return {
-    name: 'wolf-mantle-assets',
-    configResolved(config) {
-      if (config.isWorker || config.isPreview) return;
-      ensureWolfMantleAssets(config.root, config.cacheDir);
-    },
-  };
-}
 
 /** Soft URL `/2d-playground` → folder index (Pages + Vite; artists' sprite preview). */
 function floraPlaygroundAlias() {
@@ -210,29 +197,6 @@ function buildTagMeta() {
 // base is './' - RELATIVE, so the same build serves from a project path
 // (lattymoy.github.io/daggerfall-js-source/) and from the apex of the
 // custom domain (daggerfalljs.dev, U64) without a rebuild.
-import { prepareOfficialRealm } from './scripts/officialRealm.mjs';
-
-function officialRealmDev() {
-  let ready;
-  return {
-    name: 'official-realm-dev',
-    apply: 'serve',
-    configureServer(server) {
-      server.middlewares.use('/official-realm/0.1.16336', (req, res, next) => {
-        const name = req.url.split('?')[0].slice(1);
-        if (!/^[A-Za-z0-9_-]+\.mjs$/.test(name)) return next();
-        ready ??= prepareOfficialRealm().catch(error => { ready = undefined; throw error; });
-        ready.then(() => {
-          const file = join(server.config.publicDir, 'official-realm/0.1.16336', name);
-          if (!existsSync(file)) return next();
-          res.setHeader('Content-Type', 'text/javascript');
-          createReadStream(file).on('error', next).pipe(res);
-        }).catch(next);
-      });
-    },
-  };
-}
-
 export default defineConfig({ worker: { format: "es" },
   base: './',
   // Client modules use native ESM. Discover third-party imports on demand instead
@@ -418,5 +382,5 @@ export default defineConfig({ worker: { format: "es" },
       },
     },
   },
-  plugins: [{ name: 'official-realm', apply: 'build', buildStart: prepareOfficialRealm }, officialRealmDev(), wolfMantleAssets(), devAssetWatch(), devLazyUrlGlobs(), arena2DevServer(), localMorrowindDevServer(), cosmeticsDevHost(), buildTagMeta(), landingHtml(), studioArtIndex(), firstVisitPinsPlugin(), floraPlaygroundAlias(), noImportedTopLevelAwait()],
+  plugins: [devAssetWatch(), devLazyUrlGlobs(), arena2DevServer(), localMorrowindDevServer(), cosmeticsDevHost(), buildTagMeta(), landingHtml(), studioArtIndex(), firstVisitPinsPlugin(), floraPlaygroundAlias(), noImportedTopLevelAwait()],
 });

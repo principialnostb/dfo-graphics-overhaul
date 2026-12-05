@@ -1,22 +1,7 @@
 import { pixelViewport } from './pixelViewport.js';
 import { modGroupReady } from '../systems/enhancedModResources.js';
 // @ts-check
-// CHAR-PIX1 (2026-10-27, the owner: "в оригинале моделька персонажа немного пикселизируется как и у нпс ... сделай эту
-// пикселизацию грамотно"): THE MORROWIND BODY, PIXELATED IN PLACE. Daggerfall's own people are sprites drawn on its
-// 320x200 frame, so a body is as chunky as the world around it. The port's Morrowind bodies left that look at
-// MW-TP-MESH-ALL (fpArm.js drawThird) because the old way to it was a picture pasted on a camera-facing card
-// (characterSprite.js): the feet lost the ground, the card popped where the distance switched it, and the picture
-// re-rounded its size each frame and shimmered.
-//
-// This pass keeps the mesh and only lowers its resolution: the body is drawn under the WORLD's own camera into a
-// low-resolution colour + depth target, then written back block by block, each block taking its texel's colour AND its
-// depth (gl_FragDepth). Nothing moves: the perspective, the ground contact and the occlusion are the mesh's own, and a
-// wall or a tuft in front of a leg cuts it per block. The blocks sit on a grid locked to the screen, so a body that
-// walks slides under a still grid the way a sprite did on Daggerfall's frame - no swimming, no re-rounding.
-//
-// The size is in ROWS PER SCREEN HEIGHT, not in pixels: 200 is Daggerfall's own frame, at any window or render scale.
-// Three dials (systems/features.js char-pixel-*): the first-person hands (fpArm.js draw, the viewmodel's own sprite
-// pass), the player's own body, and everyone else's - NPCs, foes, guards, other players.
+// Composite character pixels in world space with the original mesh depth.
 import { buildProgram } from './glProgram.js';
 import { getPref } from '../systems/uiPrefs.js';
 import { CHAR_PIXEL_INITIAL, CHAR_PIXEL_PREFS } from '../systems/charPixel.js';
@@ -42,9 +27,8 @@ uniform sampler2D uColor;
 uniform highp sampler2D uDepth;
 uniform vec3 uGrid;   // the viewport's corner and the block size, in target pixels
 uniform float uOpacity; // optional translucent mesh write-back; character blocks remain opaque
-uniform int uSub;     // CHAR-PIX-AVG: the low texels a block holds along each side (PIX_SUB_MAX at most)
+uniform int uSub;     // Low-resolution texels per block edge.
 uniform float uMinCoverage;
-uniform int uCoveragePass;
 out vec4 outColor;
 void main() {
   ivec2 t = ivec2(floor((gl_FragCoord.xy - uGrid.xy) / uGrid.z)) * uSub;
@@ -61,16 +45,12 @@ void main() {
       d = min(d, texelFetch(uDepth, s, 0).r);
     }
   }
-  float count = float(uSub * uSub);
-  if (n < 1.0) discard;
-  if (uCoveragePass == 0 && n < uMinCoverage * count) discard;
-  if (uCoveragePass == 1 && n < count) discard;
-  if (uCoveragePass == 2 && n == count) discard;
-  outColor = vec4(sum / n, uCoveragePass == 2 ? n / count : uOpacity);
+  if (n < max(1.0, uMinCoverage * float(uSub * uSub))) discard;
+  outColor = vec4(sum / n, uOpacity);
   gl_FragDepth = d;   // the nearest the body stands in the block
 }`;
 
-/** CHAR-PIX-AVG (2026-11-07, the owner: grey and white pixels on a black bra): a block was ONE point of the body - one
+/** A block was ONE point of the body - one
  *  texel of its texture's mip - so where a texture is fine-grained (the underwear's fur edge, its grey stitching, the
  *  skin through a ragged hem) a block took a light grain the eye never sees in the whole. The low target is drawn
  *  PIX_SUB_MAX times finer each way (no finer than the screen), and a block is the mean of its body texels - the colour
@@ -90,7 +70,6 @@ function layerOf(renderer) {
     w: 0, h: 0, uColor: gl.getUniformLocation(prog, 'uColor'), uDepth: gl.getUniformLocation(prog, 'uDepth'),
     uGrid: gl.getUniformLocation(prog, 'uGrid'), uOpacity: gl.getUniformLocation(prog, 'uOpacity'), uSub: gl.getUniformLocation(prog, 'uSub'), proj: new Float32Array(16),
     uMinCoverage: gl.getUniformLocation(prog, 'uMinCoverage'),
-    uCoveragePass: gl.getUniformLocation(prog, 'uCoveragePass'),
     samplersSet: false, gridX: NaN, gridY: NaN, block: 0, sub: 0, minCoverage: NaN, opacity: NaN,
   };
   layers.set(renderer, L);
@@ -208,7 +187,7 @@ export function drawPixelatedCharacters(renderer, draws, rows, corners = null, d
     return;
   }
   if (!rect[2]) return;
-  drawPixelTarget(renderer, vp, px, rect, draws, draw, opacity, target, minCoverage, false, opacity === 1 && footprintProfile?.softEdges);
+  drawPixelTarget(renderer, vp, px, rect, draws, draw, opacity, target, minCoverage);
 }
 
 export function pixelLayout(renderer, vp, rows, corners, footprintProfile, onEmptyCoverage) {
@@ -227,7 +206,7 @@ export function drawFurnishingPixelGroup(renderer, target, batch, draw) {
   drawPixelTarget(renderer, target.viewport, batch.block, batch.entries[0].rect, batch.entries, draw, 1, target, .5, true);
 }
 
-function drawPixelTarget(renderer, vp, px, rect, draws, draw, opacity, target, minCoverage, separate = false, softEdges = false) {
+function drawPixelTarget(renderer, vp, px, rect, draws, draw, opacity, target, minCoverage, separate = false) {
   const gl = renderer.gl, vw = vp[2], vh = vp[3];
   const L = layerOf(renderer);
   const lw = Math.ceil(vw / px), lh = Math.ceil(vh / px), sub = pixSub(px);
@@ -305,7 +284,7 @@ function drawPixelTarget(renderer, vp, px, rect, draws, draw, opacity, target, m
   const alpha = opacity < 1;
   // Every shell restores the state it borrowed. Its neighbours can reuse that
   // snapshot until a regular translucent mesh (e.g. lantern glass) owns it.
-  const saved = alpha || softEdges ? (target?.blendState ?? readPixelBlendState(gl)) : null;
+  const saved = alpha ? (target?.blendState ?? readPixelBlendState(gl)) : null;
   if (saved && target) target.blendState = saved;
   if (alpha) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
   function resolve([rx, ry, rw, rh]) {
@@ -313,22 +292,10 @@ function drawPixelTarget(renderer, vp, px, rect, draws, draw, opacity, target, m
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   try {
-    if (softEdges) {
-      // Resolve solid blocks first. Partial coverage then shades thin edges
-      // without claiming the depth of the ground visible through the spokes.
-      gl.disable(gl.BLEND);
-      gl.uniform1i(L.uCoveragePass, 1);
-      resolve(rect);
-      gl.enable(gl.BLEND);
-      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-      gl.depthMask(false);
-      gl.uniform1i(L.uCoveragePass, 2);
-      resolve(rect);
-    } else if (separate) for (const d of draws) resolve(d.rect);
+    if (separate) for (const d of draws) resolve(d.rect);
     else resolve(rect);
   } finally {
-    if (softEdges) gl.uniform1i(L.uCoveragePass, 0);
-    if (saved) { gl.depthMask(saved.depthMask); gl.blendFuncSeparate(...saved.factors); if (saved.enabled) gl.enable(gl.BLEND); else gl.disable(gl.BLEND); }
+    if (saved) { gl.depthMask(saved.depthMask); gl.blendFuncSeparate(...saved.factors); if (!saved.enabled) gl.disable(gl.BLEND); }
     if (culled) gl.enable(gl.CULL_FACE);
     gl.disable(gl.SCISSOR_TEST);
     gl.activeTexture(gl.TEXTURE6);

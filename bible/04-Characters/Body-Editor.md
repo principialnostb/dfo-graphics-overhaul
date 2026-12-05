@@ -112,22 +112,28 @@ race- and sex-specific. The hair list combines installed playable records of the
 selected sex across races, excluding Argonian and Khajiit hair slots. Matching
 mesh paths or matching rendered geometry collapse to one entry, including
 texture variants of the same haircut. Saved aliases reopen on that entry. The hair palette contains
-natural swatches and the original color. Previously saved colors outside the palette fall back to the original. The chosen color
+natural swatches and the original color.
+
+Previously saved colors outside the palette fall back to the original. The chosen color
 is stored with the local appearance and used on the 3D body and head portrait.
 Some Morrowind hair-slot meshes contain ears. The tint skips explicit skin,
 head and ear materials as well as separately textured pins, wraps and bands.
 The editor splits identifiable ear batches from the selected hair and binds the
 ear batches of the race's face-derived default hair in a separate untinted slot.
+
 The split uses material metadata and the side-band bounds of retail ear shapes. The donor contributes only lateral triangles so its nape cannot cover the selected hair.
 A single batch with inseparable hair and ear geometry still needs asset authoring.
 The haircut list compares the remaining triangles independently of vertex and
 batch order. Binding drops coincident surfaces repeated between hair batches.
+
 Hair meshes with no remaining triangles share a single bald choice and keep
 their old record IDs as aliases. The random NPC palette excludes that choice.
 Male palettes check the BODY flag, record and model names, and the rendered
 hair material for female markers. The actor keeps its own ear geometry.
 Tinting anchors each texture to the palette using its alpha-weighted mean
-luminance, with gradual compression of shadows and highlights and the original alpha. Saved
+luminance, with gradual compression of shadows and highlights and the original alpha.
+
+Saved
 light blond and the two former white swatches resolve to their muted replacements. This extends
 DFU's classic `FaceDetails.faceIndex` portrait selection with independent 3D parts
 and a local color override.
@@ -176,7 +182,7 @@ and the digitigrade feet, skinned for retail's `base_animkna.nif` as it stands. 
 ## Not done
 
 - **The beasts' first-person hands** are still retail's: the pack's `bb_n_<race>_<sex>_hds.1st.nif` are not carried.
-- With active body morphs, third-person worn equipment uses posed anatomical surface regions from the wearer, including covered skin. Cloth and flexible armour push away from the body surface locally. Torso and limb plates take the cross-section of the wearer in the bind pose and keep their authored joint weights during animation. Smaller rigid attachments follow the position and scale of their donor region. Helmets follow head scale through the head bone. Cloaks check near the shoulders and keep their drape and physics. Held items and shields use their attachment instead. Local and remote players use the same fit with their own proportions.
+- With active body morphs, third-person worn equipment uses posed anatomical surface regions from the wearer, including covered skin. Cloth and flexible armour push away from the body surface locally. Rigid armour follows the position and size of its donor region with translation and uniform scale. Helmets follow head scale through the head bone. Cloaks check near the shoulders and keep their drape and physics. Held items and shields use their attachment instead. Local and remote players use the same fit with their own proportions.
 - **Curvybody** (in `Mods/Bodies`, unpacked) is not tried; the other archives there (the 3.2 `.7z`, Body Options, MEL
   Hair) are sources, not loaded.
 - **The HD skin** is checked on one race only (section 3).
@@ -200,17 +206,9 @@ long as the NIF's; the beast's mesh by race, sex and underwear and all its skins
 `better_bodies_first_person`, `nudeflats` and `mwnpc_audit` that were on the branch before this work are not made by it
 (16 now, 17 before).
 
-Visible rigid skin segments use their attachment bone to participate in the same morph and seam pass as skinned segments. The width and depth controls carry the hand with its wrist displacement. Shoulder displacement follows the weighted arm side, including when an arm crosses the torso. Third-person trousers only hide the skin at a named mesh slot when that mesh is present in the loaded archives. A meshless armour knee reservation preserves the underlying knee, bare or clothed. Open boot caps tuck the underlying surface only where the cap has faces. Under an open greave each direction of the trouser leg fits independently. A solid armour knee part has priority over trousers when its mesh is available. Shoulder spread and leg spacing use a skeletal length, keeping their amplitude independent of which skin pieces clothing covers.
+Visible rigid skin segments use their attachment bone to participate in the same morph and seam pass as skinned segments. The width and depth controls carry the hand with its wrist displacement. Shoulder displacement follows the weighted arm side, including when an arm crosses the torso. Third-person trousers only hide the skin at a named mesh slot when that mesh is present in the loaded archives. A meshless armour knee reservation leaves a trouser panel in place and hides bare skin when the slot has no mesh. A solid armour knee part has priority over trousers when its mesh is available. Shoulder spread and leg spacing use a skeletal length, keeping their amplitude independent of which skin pieces clothing covers.
 
 Equipment fitting recognizes both full side names and skeleton abbreviations (Bip01 L/R). Better Bodies supplies its own anatomical sections for fitting, including covered sections and slots without matching retail BODY records. Rigid equipment selects donors on its own side. Cloth clearance uses the same side parser. Shirt fronts check the shoulder and neck surfaces, and full-length trousers check through the ankle. This continues the 3D equipment departure from DFU ItemHelper.GetItemImage, whose paper-doll images do not fit a posed skeleton.
-
-With greaves or footwear, the exposed leg sections and the fitted armour bend from the same reference pose. A raised knee retains its clearance inside the boot cap. Shoulder, elbow and wrist guards likewise share their reference pose with the exposed arm. The CPU and GPU reuse each fit until the wearer changes shape. A boot that reserves an ankle and draws its shaft from the foot slot can hide the shin only when its foot mesh is available on that side.
-
-The town watch wears a shirt and one-piece trousers under its steel plates. A fold on the inside of a knee can be closer to the opposite shin. Trouser vertices with leg skin weights follow their own greave and boot during fitting. The waist fits under the actual metal panels of an armoured skirt. Include the watch's underclothes when checking the kit in motion.
-
-The brigandine fits its lower panels against the wearer's hips when assembled and when proportions change. The skin below its open hem keeps its own geometry. The barbarian breeches and boots share their authored skinning throughout the knee bend.
-
-The light armour and mail from Roleplay & Realism Items use the fitting and slot priority of their corresponding body part. When a single boot or gauntlet is worn, connected skin sections share the same reference pose and their lighting normals meet at the seam.
 
 Westly's blacksmith shirt carries the torso and both sleeves in one mesh attached to the left forearm. Its fit uses
 the torso and both arms. One-piece trousers with long wraps check the visible calves in cross-section so that skin

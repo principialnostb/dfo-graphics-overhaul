@@ -399,13 +399,6 @@ test('remaining water-source flats keep their interaction and draw the fitted 3D
   }
   const [well, dry, copper, iron] = draws.map(({ mesh }) => mesh);
   assert.ok(well.subMeshes.length >= 5);
-  const shingles = well.subMeshes.find(slot => slot.textureRecord === 136);
-  const roof = [...well.indices.slice(shingles.startIndex, shingles.startIndex + shingles.primitiveCount * 3)];
-  for (const end of [-1, 1]) {
-    const cap = roof.filter(v => end * well.normals[v * 3] > .99 && end * well.positions[v * 3] > .497);
-    assert.ok(cap.some(v => well.positions[v * 3 + 1] === 1), 'the ridge has an end cap');
-    assert.ok(cap.some(v => well.positions[v * 3 + 1] < .94), 'the cap extends down into the shingles');
-  }
   const pool = well.subMeshes.find(slot => slot.fountainWater === 1);
   assert.equal(pool.fountainShelter, .72);
   const rimUV = well.uvs.slice(pool.startIndex * 2 + 2, pool.startIndex * 2 + 4);

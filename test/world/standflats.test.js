@@ -63,7 +63,7 @@ test('STAND-HORSE the law\'s numbers, and which flat is a horse: TEXTURE.201\'s 
     [true, true, false, true, true, true, true, false, false]);
 });
 
-test('STAND-HORSE the cut: the nearest STANDING_HORSES_MAX within STANDING_HORSE_RANGE stand, each stepped still at its feet, heading and look, its billboard cast-only; the rest drawn as their billboards; the skinned horses drawn directly in the world (mutants: STAND-HORSE-no-cap, STAND-HORSE-no-range, STAND-HORSE-billboard-drawn, STAND-HORSE-to-sprite-target)', () => {
+test('STAND-HORSE the cut: the nearest STANDING_HORSES_MAX within STANDING_HORSE_RANGE stand, each stepped still at its feet, heading and look, its billboard cast-only; the rest drawn as their billboards; the horses in a bind of their own (mutants: STAND-HORSE-no-cap, STAND-HORSE-no-range, STAND-HORSE-billboard-drawn, STAND-HORSE-bind-unflushed)', () => {
   const rig = fakeRig();
   const sh = createStandingHorses();
   const horses = Array.from({ length: 11 }, (_, i) => ({ key: { i }, feet: [i * 6, 0, 0], b: batch() }));   // 0..60 m out along x
@@ -74,26 +74,26 @@ test('STAND-HORSE the cut: the nearest STANDING_HORSES_MAX within STANDING_HORSE
   assert.equal(rig.log.made, 8);
   assert.deepEqual(rig.log.steps[0], { id: 1, feet: [0, 0, 0], yaw: 0.5, speed: 0, look: 7 }, 'still, where its billboard stood, its own heading and look');
   assert.equal(sh.draw({}, { proj: null, view: null, eye: [0, 0, 0] }), 8);
-  // The skinned mesh stays in the world, including at distance and if a draw throws.
+  // the bind: its own, opened once around the horses drawn and flushed whatever throws; none opened for none
   const binds = [];
   const r = { beginCharacterSpriteBatch: () => binds.push('begin'), flushCharacterSpriteBatch: () => binds.push('flush') };
   const own = createStandingHorses({ renderer: r });
   own.begin(rig, [0, 0, 0]);
   own.offer('x', [1, 0, 0], 0, 0, batch());
-  own.offer('y', [1000, 0, 0], 0, 0, batch());
+  own.offer('y', [2, 0, 0], 0, 0, batch());
   own.end(0);
   assert.equal(own.draw({}, { proj: null, view: null, eye: [0, 0, 0] }), 2);
-  assert.deepEqual(binds, [], 'neither world mesh redirects through the character sprite target');
+  assert.deepEqual(binds, [], 'world-space horses draw directly into the scene');
   const draw = rig.draw;
   rig.draw = () => { throw new Error('a lost context'); };
   assert.throws(() => own.draw({}, { proj: null, view: null, eye: [0, 0, 0] }));
   rig.draw = draw;
-  assert.deepEqual(binds, [], 'a thrown draw leaves the sprite target alone');
+  assert.deepEqual(binds, [], 'a failed world draw never leaves a sprite target bound');
   own.begin(rig, [0, 0, 0]);
   own.end(0);
   own.draw({}, { proj: null, view: null, eye: [0, 0, 0] });
   assert.equal(binds.length, 0, 'nothing standing: no bind');
-  // A host may still request a finite range independently of the default.
+  // the range: one past it stands as its billboard, cap or no cap
   const range = 60;
   const far = createStandingHorses({ max: 99, range });
   const fb = batch(), nb = batch();

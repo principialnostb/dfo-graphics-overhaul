@@ -1,14 +1,5 @@
-// BODY-SHAPE: the appearance editor's body sliders, as vertex morphs of the player's posed body.
-//
-// Every region is found the way the body itself is built, not by a fraction of its bounding box:
-// - HEIGHTS come from the skeleton's own bones in the pose (pelvis, spine, spine1, spine2, neck) - the
-//   chest is where Bip01 Spine2 is, the waist where Spine1 is, the hips where the Thighs join;
-// - LIMBS come from the skin's own weights - a vertex is arm, leg or trunk by the bones that move it,
-//   so an arm hanging at the hip is never widened by "hips", nor a thigh by "waist".
-// The former masks were fractions of the body's box measured WITHOUT the head (the head is its own piece),
-// against heights picked for a body WITH one: "breast" landed on the belly, "waist" on the groin, "hips"
-// in the gap between the legs. REST_LANDMARKS is the fallback, measured on Better Bodies' bb_skinf_no /
-// bb_skinm_no at rest (feet 0, neck top 1), for a body whose skeleton names no Bip01 bones.
+// The appearance sliders deform the posed mesh using rest landmarks so a moving limb retains its selected
+// proportions.
 
 export const REST_LANDMARKS = Object.freeze({
   neck: 0.929, spine2: 0.844, spine1: 0.756, spine: 0.668, pelvis: 0.605, knee: 0.363, ankle: 0.06,
@@ -28,7 +19,7 @@ const LEG_BONE = /thigh|calf|foot|toe|upper leg|knee|ankle/;
 const TAIL_BONE = /tail/;   // BEASTS: the Argonian's and the Khajiit's - neither trunk nor limb, and no slider's
 const sideOfBone = (name) => (/\bl\b|^left|\bleft\b/.test(name) ? 1 : /\br\b|^right|\bright\b/.test(name) ? -1 : 0);
 
-/** Per-vertex limb weights from the piece's skin, split by anatomical side. */
+/** Per-vertex limb weights from the piece's skin: arm (hands included), hand, leg - each split left (+x) / right. */
 function regionsOf(piece, skeleton) {
   const skin = piece.batch?.skin;
   if (piece._shapeRegions && piece._shapeRegions.skin === skin) return piece._shapeRegions;
@@ -185,6 +176,11 @@ export function measureBodyFrame(pieces, skeleton = null, mats = null, needsVert
     Object.assign(frame.z, { neck: neck[2], spine2: spine2[2], spine1: spine1[2], spine: (spine ?? spine1)[2], pelvis: pelvis[2] });
     frame.cx = spine1[0]; frame.cy = spine1[1];
   }
+  const leftArm = frame.arms[1], rightArm = frame.arms[-1];
+  if (leftArm && rightArm) {
+    const length = (a) => Math.hypot(a.shoulder[0] - a.elbow[0], a.shoulder[1] - a.elbow[1], a.shoulder[2] - a.elbow[2]);
+    frame.limbSpreadUnit = (length(leftArm) + length(rightArm)) / 2;
+  }
   // A bone-only morph still needs the original centre and the neck/pelvis distance for welded normals.
   if (!needsVertexRegions) return frame;
   let toeY = 0, toes = 0, measuredLegs = 0;
@@ -198,21 +194,6 @@ export function measureBodyFrame(pieces, skeleton = null, mats = null, needsVert
     if (ankle && toe) { toeY += toe[1] - ankle[1]; toes++; }
     const shoulder = bone(`bip01 ${s} upperarm`), elbow = bone(`bip01 ${s} forearm`), wrist = bone(`bip01 ${s} hand`);
     if (shoulder && elbow && wrist) frame.arms[side] = { shoulder, elbow, wrist };
-  }
-  const leftHip = frame.legs[1].hip, rightHip = frame.legs[-1].hip;
-  const hipX = leftHip[0] - rightHip[0], hipY = leftHip[1] - rightHip[1];
-  const hipSpan = Math.hypot(hipX, hipY);
-  if (measuredLegs === 2 && hipSpan > 1e-5) {
-    frame.legDirection = [hipX / hipSpan, hipY / hipSpan];
-    frame.hipSpan = Math.hypot(hipSpan, leftHip[2] - rightHip[2]);
-  }
-  const l = frame.arms[1], r = frame.arms[-1];
-  if (l && r) {
-    // The retail skeleton's left shoulder is on -X. A positive slider must
-    // carry each weighted arm outward even when the animation turns the torso.
-    const dx = l.shoulder[0] - r.shoulder[0], dy = l.shoulder[1] - r.shoulder[1];
-    const span = Math.hypot(dx, dy);
-    if (span > 1e-5) frame.shoulderDirection = [dx / span, dy / span];
   }
   if (frame.legs[1].knee) frame.z.knee = (frame.legs[1].knee[2] + frame.legs[-1].knee[2]) / 2;
   if (frame.legs[1].ankle) frame.z.ankle = (frame.legs[1].ankle[2] + frame.legs[-1].ankle[2]) / 2;
@@ -229,6 +210,13 @@ export function measureBodyFrame(pieces, skeleton = null, mats = null, needsVert
         toeY += p.positions[i + 1] - ankle[1]; toes++;
       }
     }
+  }
+  const leftHip = frame.legs[1].hip, rightHip = frame.legs[-1].hip;
+  const hipX = leftHip[0] - rightHip[0], hipY = leftHip[1] - rightHip[1];
+  const hipSpan = Math.hypot(hipX, hipY);
+  if (measuredLegs === 2 && hipSpan > 1e-5) {
+    frame.legDirection = [hipX / hipSpan, hipY / hipSpan];
+    frame.hipSpan = Math.hypot(hipSpan, leftHip[2] - rightHip[2]);
   }
   if (toes && Math.abs(toeY) > 1e-4) frame.front = Math.sign(toeY);
   weldRegions(pieces, skeleton, Math.max(0.02, (frame.z.neck - frame.z.pelvis) * 0.004));
@@ -386,13 +374,9 @@ export function deformPlayerBodyGeometry(piece, morph, frame, skeleton = null, s
 
     // shoulders: the trunk widens and the arms go with it, so the joint never tears
     if (shoulder) {
-      const shoulderDelta = shoulder * 0.22 * hx;
+      const shoulderDelta = shoulder * 0.22 * (F.limbSpreadUnit || hx);
       x += Math.max(-1.3, Math.min(1.3, lx)) * shoulderDelta * gauss(oz, zShoulder, 0.10 * u) * trunk;
-      if (r.weighted) {
-        const shift = shoulderDelta * (r.armL[v] - r.armR[v]);
-        x += shift * (F.shoulderDirection?.[0] ?? 1);
-        y += shift * (F.shoulderDirection?.[1] ?? 0);
-      } else x += shoulderDelta * side * armW;
+      x += shoulderDelta * (r.weighted ? r.armL[v] - r.armR[v] : side * armW);
     }
     if (ribcage) x += (ox - cx) * ribcage * 0.12 * gauss(oz, zRib, 0.10 * u) * trunk;
 

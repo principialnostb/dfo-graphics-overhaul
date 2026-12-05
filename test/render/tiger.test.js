@@ -81,4 +81,3 @@ test('swiping tiger keeps its bearing paw planted and the pounce gathers both hi
     assert.ok(trailing(27)>.15 && trailing(36)<-.055,`rear leg excursion on ${side}`);
   }
 });
-

@@ -62,4 +62,3 @@ export function applyAppearanceSet(worn, selection) {
     { templateIndex: 154, kind: 'clothing', ownStyle: selection, dye: 3 },
   ];
 }
-

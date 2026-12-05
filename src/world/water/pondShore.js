@@ -156,7 +156,6 @@ export function pondShoreMesh(sites, bytes, px, py) {
   if (model) {
     model.subMeshes.forEach((part, i) => Object.assign(part, { textureArchive: TREASURE_ART, textureRecord: model.slots[i].record }));
     model.pixelBlockScale = 1;
-    model.pixelKind = 'pond';
   }
   return model;
 }

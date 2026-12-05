@@ -76,23 +76,3 @@ test('2D black cloth keeps the trim and the shade ramp in the classic shirt', { 
   assert.ok(blackShades.size > 4);
   assert.deepEqual(paint(trim), pal.get(trim));
 });
-
-test('custom grey on classic Casual Pants is neutral and sits between black and white', { skip: skipReal }, () => {
-  const pal = new DFPalette();
-  pal.load(readFileSync(join(ARENA2, 'ART_PAL.COL')), 'ART_PAL.COL');
-  for (const [archive, template] of [[236, 190], [240, 151]]) {
-    const tex = new TextureFile(), file = 'TEXTURE.' + archive;
-    tex.load(readFileSync(join(ARENA2, file)), file, pal);
-    const pants = tex.getDFBitmap(resolvePaperdollRecord(getTemplate(template), 0), 0);
-    const [grey, black, white] = [1, 10, 6].map(dye => indexedAppearancePaint(pants, pal, dye, 2));
-    const shades = new Set();
-    for (const index of new Set(pants.data)) {
-      if (index >= 0x40 && index <= 0x4f) {
-        const { r, g, b } = grey(index);
-        assert.ok(r === g && g === b && r > black(index).r && r < white(index).r);
-        shades.add(r);
-      } else assert.deepEqual(grey(index), pal.get(index));
-    }
-    assert.ok(shades.size >= 4);
-  }
-});

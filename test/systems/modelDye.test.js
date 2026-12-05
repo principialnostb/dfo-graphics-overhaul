@@ -123,18 +123,3 @@ test('duplicate mod dye pictures recolour without replacing authored colour vari
   assert.equal(clothReplacementPixels(authored, duplicate, 9, 2), authored);
   assert.equal(clothReplacementPixels(image, duplicate, 9, 0), image);
 });
-
-test('custom 2D grey recovers crushed cloth folds from the matching dye variant', () => {
-  const picture = pixels => ({ width: 5, height: 1, colors: Uint8ClampedArray.from(pixels.flat()) });
-  const gold = [190, 145, 22, 255], outline = [18, 18, 18, 255], clear = [90, 50, 20, 0];
-  const grey = picture([[26, 26, 27, 255], [26, 26, 27, 180], gold, outline, clear]);
-  const white = picture([[85, 85, 85, 255], [165, 165, 165, 190], gold, outline, clear]);
-  const paint = input => clothReplacementPixels(input, white, DYE_COLORS.Grey, 2, true);
-  const result = paint(grey);
-  assert.deepEqual([...result.colors.slice(0, 8)], [66, 66, 66, 255, 129, 129, 129, 180]);
-  assert.deepEqual(result.colors.slice(8), grey.colors.slice(8));
-  assert.equal(paint(grey), result);
-  const balanced = picture([[90, 90, 90, 255], [130, 130, 130, 180], gold, outline, clear]);
-  assert.equal(paint(balanced), balanced);
-  assert.equal(clothReplacementPixels(grey, white, DYE_COLORS.Grey, 0), grey);
-});

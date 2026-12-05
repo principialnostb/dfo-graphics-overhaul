@@ -70,6 +70,7 @@ import {
   INK_DEPTH,
   WET_DARKEN,
 } from '../combat/blood/bloodArt.js'; // BLOOD3: the film's own law, beside the tints it already owns
+import { isEnhanced } from '../systems/uiSkin.js';
 import { SHADOW_GLSL, shadowCacheOn } from './shadowPass.js'; // EL2: the receiver block - the sun map on the sun term, the cube map on its lantern; SC1: the cache's door
 import { FOG_GLSL as EL_FOG_GLSL } from './fogGlsl.js'; // AUDIT 68 S17-fog-glsl-dup: the fog law's one home, the classic lane's too (the lane's five interpolate it by this name)
 import { COLUMN_GLSL } from './columnGlsl.js'; // DW-F: the water column's share, the lane's flats too
@@ -215,7 +216,7 @@ export const EL_FLAME_COLOR = Object.freeze([1.0, 0.72, 0.42]);
  *  enhanced skin, the Enhanced Lighting pref, and `?lighting=classic` as
  *  the kill door. */
 export function enhancedLightingOn(search = globalThis.location?.search ?? '') {
-  return !!getPref('enhancedLighting') && pageParam('lighting', search) !== 'classic'; // PERF-URL
+  return isEnhanced() && !!getPref('enhancedLighting') && pageParam('lighting', search) !== 'classic'; // PERF-URL
 }
 
 /** The exposure a page asks for: `?exposure=1.2` for tuning; EL_EXPOSURE
@@ -461,7 +462,7 @@ float wetFresnel(float vdoth) {
 ${powChainGlsl('elSpecLobe', EL_SPEC_GLOSS)}
 float elSpecK = 1.0;   // the ground turns this down in the rain; every other caller leaves it
 float elWetPow = ${EL_WET_GLOSS}.0;   // a puddle tightens the wet lobe to a mirror's; every other caller leaves it
-vec3 elPointLitWet(vec3 wp, vec3 n, float wet, out vec3 glint, float twoSided) {
+vec3 elPointLitWetSided(vec3 wp, vec3 n, float wet, out vec3 glint, float twoSided) {
   vec3 acc = vec3(0.0);
   glint = vec3(0.0);
   highp uvec2 cell = elCluster(wp);   // LC1
@@ -512,7 +513,7 @@ vec3 elPointLitWet(vec3 wp, vec3 n, float wet, out vec3 glint, float twoSided) {
   glint *= ${glslFloat(EL_WET_STRENGTH)} * wet;
   return acc + winLit(wp, n, 0.0, 1.0);   // WL1: the windows' light, through their glass
 }
-vec3 elPointLitWet(vec3 wp, vec3 n, float wet, out vec3 glint) { return elPointLitWet(wp, n, wet, glint, 0.0); }
+vec3 elPointLitWet(vec3 wp, vec3 n, float wet, out vec3 glint) { return elPointLitWetSided(wp, n, wet, glint, 0.0); }
 vec3 elPointLit(vec3 wp, vec3 n) { vec3 g; return elPointLitWet(wp, n, 0.0, g); }
 // a flat's lantern term, attenuation only; its shadow is read at the
 // flat's base (one value for the whole sprite - a sprite in its own map
@@ -1252,7 +1253,7 @@ void main() {
   float mdiff = charDiffuse(n, uMoonDir);
   vec3 glint;
   vec3 lit = albedo * (uAmbient + uSunColor * (uSunScale * diff) + uMoonColor * (uMoonScale * mdiff)
-    + elPointLitWet(vWorldPos, n, 0.0, glint, uHairLight) + elIndirectLit(vWorldPos, n));   // EL3
+    + elPointLitWetSided(vWorldPos, n, 0.0, glint, uHairLight) + elIndirectLit(vWorldPos, n));   // EL3
   outColor = vec4(elFinish(lit, vWorldPos), 1.0);
 }`;
 

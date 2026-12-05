@@ -91,4 +91,3 @@ export function mapCourtyardStone(mesh, slot, part, sides, { dry = false, wallBo
     }
   }
 }
-

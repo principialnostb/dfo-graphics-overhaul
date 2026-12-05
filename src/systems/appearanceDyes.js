@@ -12,21 +12,17 @@ export const appearanceDyeRgb = dye => RGB[dye];
 export const appearanceDyeName = dye => dye === null ? 'Исходный цвет' :
   dye === APPEARANCE_BLACK ? 'Чёрный' : DYE_NAMES[dye];
 
-// Custom grey has a neutral midtone and room for both the folds and highlights.
-const greyClothTone = light => Math.round(55 + light * 0.67);
-
-/** Custom neutrals use the cloth band's own shading and leave every other index alone. */
+/** Custom white and black use the cloth band's own shading and leave every other index alone. */
 export function indexedAppearancePaint(bitmap, palette, dye, target) {
-  const grey = dye === DYE_COLORS.Grey;
-  const special = target === 2 && (grey || dye === APPEARANCE_BLACK || dye === DYE_COLORS.White);
+  const special = target === 2 && (dye === APPEARANCE_BLACK || dye === DYE_COLORS.White);
   const band = special ? clothSourceBand(bitmap) : -16;
   const remap = !special && target != null && dye != null && dye !== '' ? dyeIndexRemap(bitmap, dye, target) : index => index;
   return index => {
     const color = palette.get(remap(index));
     if (!special || index <= 0 || index >= 255 || index < band || index >= band + 16) return color;
     const light = 0.21 * color.r + 0.72 * color.g + 0.07 * color.b;
-    const value = grey ? greyClothTone(light) : dye === APPEARANCE_BLACK ? Math.round(8 + light * 0.2) : Math.round(94 + light * 0.6);
-    return { r: value, g: value, b: dye === DYE_COLORS.White ? value - 5 : value };
+    const value = dye === APPEARANCE_BLACK ? Math.round(8 + light * 0.2) : Math.round(94 + light * 0.6);
+    return { r: value, g: value, b: dye === APPEARANCE_BLACK ? value : value - 5 };
   };
 }
 

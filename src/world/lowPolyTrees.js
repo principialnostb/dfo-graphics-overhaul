@@ -787,10 +787,8 @@ export function gatherNear(sets, eyeX, eyeZ, radius, band, out = null, skip = nu
 }
 
 /**
- * THE FRAME'S VISIBLE TREES (AUDIT LPT B4: a wood's near set is a thousand trees in every direction, two thirds of them
- * behind the eye): each gathered run's instances whose sphere - about the tree's middle, half its size's diagonal across,
- * at its own scale - touches the view's six planes (bounds.js spherePlanes: normalised), packed into `out` run by run,
- * each run's `drawStart`/`drawCount` set. No planes: every tree. Allocates nothing once `out` is grown.
+ * Pack trees inside the view and their distance limit into reusable output.
+ * Each run records the start and count of its visible instances.
  * @param {{ data: Float32Array, runs: any[] }} gathered gatherNear's
  * @param {Float32Array|null} planes
  * @param {Float32Array|null} out

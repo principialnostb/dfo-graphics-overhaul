@@ -1,17 +1,12 @@
 // @ts-check
-// ARM-CLEARANCE (2026-10-28, MOTION-DOCTRINE 7c; the owner, holding a claymore in Skyrim's plate: "the left arm goes
-// into the body with this pose"). Measured in the owner's game: the claymore stance's left elbow stood 0.08-0.13 m off
-// the spine's axis - inside a cuirass - and it is the CLIP's (the stance's idle and walks hold the left arm; the carry's
-// haft grip never takes it there), drawn for Morrowind's slight bodies, not for plate. So the elbow is cleared where the
-// clip leaves it: an elbow inside the trunk's radius (a share of the body's shoulder width, wider in heavier armour)
-// swings the arm about the line from its shoulder to its wrist - the hand stays where the clip put it, its turn kept -
-// the least way out, never past `maxTurn`. The port's own; Daggerfall Unity draws no arm, the clips none to plate.
+// The elbow can intersect a cuirass even when the authored hand position is correct. Rotate it about the
+// shoulder-to-wrist axis and keep the grip fixed.
 
 import { bodyOf, turnOf, at, mul, transpose, algebra, ease } from './bodyKit.js';
 import { rotAxisAngle, orthonormal } from '../../combat/climbRig.js';
 import { bodyFrames } from './bodySolve.js';
 import { relaxHeldArms, heldPoseAnatomy } from './armAnatomy.js';
-import { trunkRadius, LIMB } from './trunkProfile.js'; // TRUNK-SKIN: the body's own trunk, the breasts and the shoulders' height
+import { trunkRadius, LIMB } from './trunkProfile.js'; // The body's own trunk, the breasts and the shoulders' height
 
 const { sub, add, scale, dot, norm, len } = algebra;
 
@@ -20,24 +15,16 @@ const { sub, add, scale, dot, norm, len } = algebra;
  *  body's shoulders stand 21.75 units apart, its elbows hang 14 out: a hanging arm is clear, a crossed one is not. */
 export const ARM_CLEARANCE = Object.freeze({ width: 0.5, depth: 0.42, armor: 0.14, maxTurn: 0.9, step: 0.05 });
 
-/** TRUNK-SKIN: the ellipse's shortfall outweighs the skin's (a turn that clears it is taken as ARM-CLEARANCE took it),
+/** How far out of the trunk's ellipse `p` stands (rig space: x the right, y the facing, z up; 1 on its edge). */
+/** The ellipse's shortfall outweighs the skin's (a turn that clears it is taken as ARM-CLEARANCE took it),
  *  and a turn of the arm costs TURN_COST of shortfall a radian. */
 const ELLIPSE_WEIGHT = 10,
   TURN_COST = 0.08,
   SKIN_TURN = 0.6,
   SKIN_TURN_HELD = 0.6;
 
-/** CLEAR-SMOOTH (2026-11-07, the owner's 12-40-11 recording: the free arm, the sword arm and the shield arm twitch at an
- *  interval; the two-hander's held hands do not). The search took its turn on a 0.05-radian grid, so as an idle carried
- *  the arm a hair into the breasts the turn leapt a whole step - twice an idle loop, 0.35 s apart, the elbow swinging
- *  with the hand still; a held grip never searched the skin (SKIN_TURN_HELD only in a blow). Read in the owner's game
- *  (a woman standing in zIdle): the lower way out of the breasts closes as the idle moves the arm, and the best turn
- *  leapt to the upper one, 0.1 radian in 0.18 s, once a loop - no hold can keep a way out that is gone. Now the
- *  ellipse's least clearing turn is found by `iterations` halvings, and the skin's turn is a soft minimum over a `grid`
- *  of turns: each weighted by exp(-(its cost - the least) / `temperature`), so it moves as the costs move. What is left
- *  is the clip's own: about zIdle's wrap the trunk moves quicker and the turn humps 0.08 radian in 0.3 s. The turn is
- *  eased toward its target over `ease` seconds - `still` standing, `quick` walking (`moving`, 0..1) or in a blow, where
- *  the arms are quick and the clearance must keep up. */
+/** Smooth the elbow correction across adjacent search angles to keep an idle arm from jumping between two clear
+ * poses. */
 export const CLEAR_SMOOTH = Object.freeze({
   iterations: 12,
   grid: 0.02,
@@ -45,6 +32,7 @@ export const CLEAR_SMOOTH = Object.freeze({
   ease: Object.freeze({ still: 0.3, quick: 0.07 }),
 });
 
+const outOf = (p, c, a, b) => Math.hypot((p[0] - c[0]) / a, (p[1] - c[1]) / b);
 
 /** CLEAR THE ARMS of the trunk on a posed frame: `armor` the armour's weight 0..1 (bodyWeight.js bodyWeightOf's), `kind`
  *  the body's (bodyKindOf's: TRUNK-SKIN reads a woman's trunk for 'female'), `swinging` a blow or the return from one on
@@ -72,6 +60,11 @@ export function clearArms(
   if (!(A > 0 && Bd > 0)) return out;
   // The armour turns with the chest. Rig-space x/y only describes a facing,
   // upright body; a turned guard otherwise clears against the wrong ellipse.
+  const local = (p) => {
+    const d = sub(p, chest);
+    return [dot(d, frame.right), dot(d, frame.fwd), dot(d, frame.up)];
+  };
+  const offAxis = (p) => outOf(local(p), [0, 0, 0], A, Bd);
   const bottom = dot(sub(pelvis, chest), frame.up);
   // Evaluate each limb sample once in chest space. The ellipse search only
   // needs the axial distances; the soft minimum also needs the skin profile.
@@ -143,7 +136,7 @@ export function clearArms(
           base = th;
         }
         if (d >= 1) {
-          // CLEAR-SMOOTH: the least turn that clears, found between the step that did not and the one that did - not the
+          // The least turn that clears, found between the step that did not and the one that did - not the
           // step itself, which a breathing chest moves a whole step at a time (the owner's 12-40-11 recording)
           let lo = th - Math.sign(th) * ARM_CLEARANCE.step,
             hi = th;
@@ -207,7 +200,7 @@ export function clearArms(
         }
       }
     }
-    // CLEAR-SMOOTH: standing, the turn eased slowly; walking or in a blow, quickly
+    // Standing, the turn eased slowly; walking or in a blow, quickly
     const tau = swinging
       ? CLEAR_SMOOTH.ease.quick
       : CLEAR_SMOOTH.ease.still +

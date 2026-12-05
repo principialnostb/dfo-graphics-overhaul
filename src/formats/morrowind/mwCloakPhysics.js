@@ -5,24 +5,23 @@
 
 // Deliberately visible secondary motion in Morrowind's authored world units.
 // The old 1.6-unit envelope and 0.28-unit step made the hem look nearly rigid.
-import { bodyBackAt, clearCloakFaces, constrainCloakContact, meetCloakBody } from './mwCloakColliders.js';   // CLOAK-CONTACT, CLOAK-BODY
-import { SHIELD_PRESS } from './mwCloakFit.js';
-import { foldPieceBounds } from './mwFirstPerson.js';
+import { bodyBackAt, clearCloakFaces, constrainCloakContact, meetCloakBody } from './mwCloakColliders.js';
+import { foldPieceBounds } from './mwFirstPerson.js';   // CLOAK-CONTACT, CLOAK-BODY
+import { SHIELD_PRESS as SHIELD_PRESS_LIMIT } from './mwCloakFit.js';
 
 const MAX_OFFSET = 5.0;
 const MAX_STEP = 0.72;
 const DAMPING = 0.972;
 const GRAVITY = 22;
-const ITERATIONS = 5;   // CLOAK-CONTACT: 7 cost a third more of the frame and held no tighter
+const ITERATIONS = 5;   // 7 cost a third more of the frame and held no tighter
 const STIFFNESS = 0.68;
-// CLOAK-CONTACT: the share of its way back to the fitted shape a vertex goes each sixtieth of a second, at the collar
+// The share of its way back to the fitted shape a vertex goes each sixtieth of a second, at the collar
 // and at the hem. Measured without it: standing still the cloth drifted 3.5 units off its fit and stayed there. CLOAK-BODY:
 // the hem's was 0.035, and its walk swing fell from 10.2 units to 8.6; at 0.015 it swings 10.0 and stands 0.5 off.
 const MEMORY = Object.freeze([0.1, 0.015]);
 // Morrowind is Z-up; negative Y is behind the actor. Keep shield-covered
 // cloth slightly off the fitted body so a static cloak layer can sit there.
 const STOWED_SHIELD_CLOAK_CLEARANCE = 0.38;
-// SHIELD-SEAT: the most a seated shield presses the cloth under it toward the body, in units (the seat holds to it)
 
 const distance3 = (p, a, b) => Math.hypot(
   p[a * 3] - p[b * 3],
@@ -183,7 +182,7 @@ export function resolveCloakShieldContact(piece, posedCloth, shieldPositions, sh
   state.shieldPinned.fill(0);
   state.shieldClearance.fill(0);
   let held = 0;
-  // SHIELD-SINK: the footprint and the press are read off the fitted cloth, posed - read off the pressed cloth, a press
+  // The footprint and the press are read off the fitted cloth, posed - read off the pressed cloth, a press
   // undid itself every other footprint (2.38, 0.38, 2.00, 0.38 units a fifth of a second apart)
   const from = posedBase?.length === posedCloth.length ? posedBase : posedCloth;
   const depths = contactDepths(state, from, surfaces);
@@ -205,7 +204,7 @@ export function resolveCloakShieldContact(piece, posedCloth, shieldPositions, sh
     // Morrowind's back direction is -Y, so the cloth must remain on the
     // +Y/body side of the shield surface. Convert the posed-space penetration
     // into a bind-space offset, while preserving a minimum body/cloth gap.
-    const posedClearance = Math.min(SHIELD_PRESS, Math.max(
+    const posedClearance = Math.min(SHIELD_PRESS_LIMIT, Math.max(
       STOWED_SHIELD_CLOAK_CLEARANCE,
       shieldSurfaceY - from[o + 1] + STOWED_SHIELD_CLOAK_CLEARANCE,
     ));

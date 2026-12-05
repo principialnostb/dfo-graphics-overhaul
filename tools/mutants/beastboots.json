@@ -101,8 +101,8 @@
   {
     "name": "BEAST-BOOTS-shoes-worn",
     "file": "src/formats/morrowind/mwItemMap.js",
-    "old": "      composeRefs(cut?.rec ?? res.record, prio, female, bodyById, claim, notes, piece);",
-    "new": "      composeRefs(res.record, prio, female, bodyById, claim, notes, piece);",
+    "old": "      const rec = cut?.rec ?? res.record;",
+    "new": "      const rec = res.record;",
     "tests": [
       "test/formats/morrowind/mwbeast1_beastboots.test.js"
     ]
@@ -128,8 +128,8 @@
   {
     "name": "BEAST-BOOTS-body-unswitched",
     "file": "src/combat/fpArm.js",
-    "old": "female, colourOf, helmStyle, beast, beastWear }, showNudity());   // BEAST-BOOTS",
-    "new": "female, colourOf, helmStyle, beast }, showNudity());   // BEAST-BOOTS",
+    "old": "      : composeWornModest({ pieces: armor ?? [], armors: armors ?? [], clothes: clothes ?? [], bodyPool: parts, female, colourOf, helmStyle, looks: getPref('mwArmorLooks'), cloakStyle: simplyAnimatedCloaksEnabled() ? 'simply-animated' : 'classic', cloakLooks: getPref('mwCloakLooks'), beast, beastWear, hasMesh: archiveHas(archives) }, bareChestShown());",
+    "new": "      : composeWornModest({ pieces: armor ?? [], armors: armors ?? [], clothes: clothes ?? [], bodyPool: parts, female, colourOf, helmStyle, looks: getPref('mwArmorLooks'), cloakStyle: simplyAnimatedCloaksEnabled() ? 'simply-animated' : 'classic', cloakLooks: getPref('mwCloakLooks'), beast, hasMesh: archiveHas(archives) }, bareChestShown());",
     "tests": [
       "test/formats/morrowind/mwbeast1_beastboots.test.js"
     ]
@@ -173,8 +173,8 @@
   {
     "name": "BEAST-BOOTS-npc-list-cut",
     "file": "src/net/peer/peerBodies.js",
-    "old": "    armor: [...(npc ? withNpcPicks(worn, npc) : worn), ...outfitPiece(look, wolf)], // MWNPC17: each garment its rung and its pick; BEAST-BOOTS: a beast NPC's helm and boots go to the composer as a player's do; MW-FOLK1: and a townsperson's outfit",
-    "new": "    armor: [\n      ...(npc\n        ? withNpcPicks(\n            worn.filter((p) => !WARDROBE_BEAST_RACES.includes(stub.race) || p.templateIndex !== ARMOR_ENUM.Boots),\n            npc,\n          )\n        : worn),\n      ...outfitPiece(look, wolf),\n    ], // MWNPC17: each garment its rung and its pick; BEAST-BOOTS: a beast NPC's helm and boots go to the composer as a player's do; MW-FOLK1: and a townsperson's outfit",
+    "old": "    armor: [...(npc ? withNpcPicks(worn, npc, look.race) : worn), ...outfitPiece(look, wolf)], // MWNPC17: each garment its rung and its pick; BEAST-BOOTS: a beast NPC's helm and boots go to the composer as a player's do; MW-FOLK1: and a townsperson's outfit",
+    "new": "    armor: [\n      ...(npc\n        ? withNpcPicks(\n            worn.filter((p) => !WARDROBE_BEAST_RACES.includes(stub.race) || p.templateIndex !== ARMOR_ENUM.Boots),\n            npc,\n            look.race,\n          )\n        : worn),\n      ...outfitPiece(look, wolf),\n    ], // MWNPC17: each garment its rung and its pick; BEAST-BOOTS: a beast NPC's helm and boots go to the composer as a player's do; MW-FOLK1: and a townsperson's outfit",
     "tests": [
       "test/characters/mwnpc17_wardrobe.test.js"
     ]

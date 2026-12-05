@@ -199,8 +199,6 @@ test('the additional woodland binds every remaining tree record to its own near 
   assert.equal(seen.size, manifest.meshes.length);
   assert.notEqual(villageTreeForm(506, 15), villageTreeForm(507, 15));
   assert.equal(villageTreeForm(506, 14), villageTreeForm(507, 14));
-  assert.equal(villageTreeForm(508, 24), villageTreeForm(506, 24));
-  assert.equal(villageTreeForm(509, 24), villageTreeForm(507, 24));
   assert.equal(villageTreeLitter(510, 11), 2);
   assert.equal(villageTreeLitter(510, 16), 1);
 });

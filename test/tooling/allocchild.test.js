@@ -15,20 +15,14 @@ const TEST_DIR = fileURLToPath(new URL('..', import.meta.url));
 /** How late the optimising compiler is made to run - a loaded machine, made certain. */
 const LATE_MS = 3000;
 
-// Two independent numeric lanes write into existing double storage. Before optimisation both box intermediate results.
-// The measure uses the same frame before and after the compiler settles (warm-up,
+// A frame that makes nothing once optimised and boxes a number a frame before: the measure's own shape (warm-up,
 // gc twice, the least of eight windows) - and how long the warm-up and the windows took, so a control that ran so
 // slowly the late compiler may have landed inside it says so instead of failing.
 const SCRIPT = `
   const t0 = performance.now();
-  const out = new Float64Array(2), src = Array.from({ length: 64 }, (_, i) => i * 1.25); src.push('tagged');
+  const out = new Float64Array(4), src = Array.from({ length: 64 }, (_, i) => i * 1.25); src.push('tagged');
   let k = 0;
-  const project = a => Math.sqrt(a * a + 1.5) * 0.5 + a / 3;
-  const fn = () => {
-    k = (k + 1) & 63;
-    out[0] = project(src[k]);
-    out[1] = project(src[(k + 31) & 63]);
-  };
+  const fn = () => { const a = src[(k = (k + 1) & 63)]; out[0] = Math.sqrt(a * a + 1.5) * 0.5 + a / 3; };
   for (let f = 0; f < 200000; f++) fn();
   let least = Infinity;
   for (let w = 0; w < 8; w++) {
@@ -37,18 +31,12 @@ const SCRIPT = `
     for (let f = 0; f < 5000; f++) fn();
     least = Math.min(least, (process.memoryUsage().heapUsed - h0) / 5000);
   }
-  console.log(JSON.stringify({ least, ms: performance.now() - t0, output: [...out], k }));
+  console.log(JSON.stringify({ least, ms: performance.now() - t0 }));
 `;
 const measure = (args) => {
   const run = spawnSync(process.execPath, [...args, `--concurrent-recompilation-delay=${LATE_MS}`, '--input-type=module', '-e', SCRIPT], { encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);
-  const sample = JSON.parse(run.stdout.trim().split('\n').pop());
-  const expected = [sample.k, (sample.k + 31) & 63].map(i => {
-    const x = i * 1.25;
-    return Math.sqrt(x * x + 1.5) * 0.5 + x / 3;
-  });
-  assert.deepEqual(sample.output, expected, 'both numeric lanes produced their independent values');
-  return sample;
+  return JSON.parse(run.stdout.trim().split('\n').pop());
 };
 const BARE = ALLOC_CHILD_ARGS.slice(0, 3);   // --expose-gc and the young space: the measure without the settle
 

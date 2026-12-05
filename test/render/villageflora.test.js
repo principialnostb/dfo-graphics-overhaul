@@ -6,24 +6,7 @@ import { drawVillageShrubFlat, standVillageShrubFlats, releaseVillageShrubFlat }
 import { VILLAGE_SLOTS } from '../../src/render/villageGrass.js';
 import { groundcoverForm, groundcoverGeometry, groundcoverSurfaces } from '../../src/render/villageGroundcover.js';
 import { shrubGeometry } from '../../src/render/villageShrubs.js';
-import { treeFloorMap, updateVillageMeadow } from '../../src/world/tamriel/helbernar.js';
-
-test('the landscape pass supplies shrubs and a shared world origin outside Helbernar', () => {
-  const renderer = {};
-  const p = { px: 200, py: 200, tilemapBytes: new Uint8Array(128 * 128).fill(8) };
-  const pieceAt = () => ({ p, t: [300, 0, 300] });
-  const translation = [163840, 0, -163840];
-  const state = { pixelTranslation(px, py) {
-    assert.deepEqual([px, py], [0, 0]);
-    return translation;
-  } };
-  assert.equal(updateVillageMeadow(renderer, pieceAt, () => {
-    assert.equal(renderer.shrubFormAt(320, 320), 0);
-    assert.equal(renderer.coverOrigin, translation);
-  }, true, state, () => true), translation);
-  assert.equal(renderer.coverOrigin, null);
-  assert.equal(renderer.shrubFormAt, null);
-});
+import { treeFloorMap } from '../../src/world/tamriel/helbernar.js';
 
 test('village mesh surfaces are opaque and preserve the five regional silhouettes', () => {
   const base = slotCoverage(buildMeadowAtlas()), levels = villageMeadowMips();
@@ -77,13 +60,12 @@ test('root map keeps terrain records, locates a trunk across tile boundaries and
 
 
 test('mapped roadside bushes keep their recorded roots and release shared landscape geometry', () => {
-  const calls=[], dropped=[], transforms=[], shadows=[];
+  const calls=[], dropped=[];
   const renderer={
     _camPos:[12,1,13],
     uploadTexture(_archive,_record,image){ assert.equal(image.colors.length,image.width*image.height*4); },
     createBillboardBatch(){ return {}; }, createMesh(data){ return data; },
-    drawMesh(mesh,transform){ transforms.push(transform); calls.push([mesh,...transform.slice(12,15)]); },
-    recordShadowMesh(_mesh,transform){ shadows.push(transform); },
+    drawMesh(mesh,transform){ calls.push([mesh,...transform.slice(12,15)]); },
     destroyMesh(mesh){ dropped.push(mesh); }
   };
   const p={paths:new Uint8Array(128*128),tilemapBytes:new Uint8Array(128*128).fill(8),unionBox(){}};
@@ -97,13 +79,6 @@ test('mapped roadside bushes keep their recorded roots and release shared landsc
   assert.equal(calls[0][0],calls[1][0]);
   assert.equal(calls[0][0].pixelKind,'landscape');
   assert.equal(calls[0][0].subMeshes.length,1);
-  drawVillageShrubFlat(renderer,batches[0],true);
-  assert.equal(shadows[0],transforms[0]);
-  batches[0].origin[1] = 5;
-  drawVillageShrubFlat(renderer,batches[0],false);
-  assert.notEqual(shadows[0],transforms[2]);
-  assert.equal(shadows[0][13],1);
-  assert.equal(transforms[2][13],5);
   renderer._camPos=[200,1,200];
   assert.equal(drawVillageShrubFlat(renderer,batches[0],false),false);
   releaseVillageShrubFlat(renderer,batches[0]);

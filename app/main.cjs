@@ -1,4 +1,4 @@
-// DA3: THE DESKTOP SHELL - the downloadable build's main process.
+// THE DESKTOP SHELL - the downloadable build's main process.
 //
 // The game itself is untouched: this window loads the SAME dist/ the
 // website deploys, over a custom dagger:// protocol. What the shell
@@ -36,7 +36,7 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, net, session, shell
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { frameRateSwitches } = require('./lib/frameRate.cjs');   // FPS-VSYNC: VSync off lifts Chromium's wait
+const { frameRateSwitches } = require('./lib/frameRate.cjs');   // VSync off lifts Chromium's wait
 const { backendLaunch, holdsVSync, watchBackend, backendOption, chooseBackend, restartArgs } = require('./lib/graphicsBackend.cjs');   // GPU-BACKEND: the Vulkan opt-in and its guard
 
 // DAGGER_USER_DATA points saves/config somewhere else - the probe's
@@ -387,12 +387,11 @@ function localMorrowindLooseFiles(root) {
     for (const entry of entries) {
       const file = path.join(dir, entry.name);
       const key = rel ? rel + '/' + entry.name.toLowerCase() : entry.name.toLowerCase();
-      if (entry.isDirectory() && rel !== 'looks' && (rel || key === 'meshes' || key === 'textures' || key === 'looks')) walk(file, key);
-      else if (entry.isFile() && (rel === 'looks' ? /^looks\/shield_sky_[a-z0-9_]+\.png$/.test(key) : rel && /\.(nif|kf|dds|tga)$/i.test(entry.name))) files.set(key, file);
+      if (entry.isDirectory() && (rel || key === 'meshes' || key === 'textures')) walk(file, key);
+      else if (rel && entry.isFile() && /\.(nif|kf|dds|tga)$/i.test(entry.name)) files.set(key, file);
     }
   }
   if (typeof root === 'string' && path.isAbsolute(root)) walk(root, '');
-  if (process.env.DAGGER_USER_DATA) require('./lib/localMorrowindShields.cjs').addProfileShields(files, path.join(app.getPath('userData'), 'OwnerEquipment'));
   looseMorrowindRoot = root;
   looseMorrowindFiles = files;
   return files;
@@ -477,7 +476,7 @@ function handleDagger(req) {
       headers: { 'Content-Type': 'application/json' },
     });
     const file = files.get(parts.slice(1).join('/').toLowerCase());
-    return file ? fileResponse(file, /\.png$/i.test(file) ? 'image/png' : 'application/octet-stream') : new Response('not found', { status: 404 });
+    return file ? fileResponse(file, 'application/octet-stream') : new Response('not found', { status: 404 });
   }
   if (TEST_CONTENT_BUILD && url.host === 'game' && parts.length === 2 && parts[0] === 'local-morrowind') {
     const name = parts[1];
@@ -558,13 +557,8 @@ function handleDagger(req) {
 // Update; on the notice transport the offer is a direct download of this
 // copy's own file (REL5), never a page of eleven.
 //
-// DA10: THE NEWS. The one other request the shell makes of its own is the
-// same API's recent-release list: the launcher's news panel, the patch
-// notes of the latest releases (electron-updater's own fullChangelog
-// cannot read app-v tags: it takes versions as semver). It is the update
-// check's own request - asked beside it at launch, under its two gates -
-// and its answer is kept in news.json, so the panel is never empty while
-// the next one is asked for, or when GitHub does not answer.
+// Fetch the current release text independently of the installer's update check.
+// GitHub edits can change the title or body without publishing new artifacts.
 const TEST_EMC = TEST_CONFIG ? require('./lib/emcReleasePack.cjs').emcStore(path.join(app.getPath('userData'), 'EMC'), net, { requireFaces: true, onProgress: emcProgressChanged }) : null;
 const TEST_ACCESS = TEST_CONFIG
   ? require('./lib/publicTestChannel.cjs').publicTestChannel({
@@ -583,7 +577,7 @@ const RELEASES_LIST_API = 'https://api.github.com/repos/principialnostb/daggerfa
 const RELEASES_TAG_API = 'https://api.github.com/repos/Lattymoy/daggerfall-js-source/releases/tags/';   // + the hosting pin's tag (main's release, not the fork's)
 const RELEASES_PAGE = TEST_RELEASES?.page ?? 'https://github.com/principialnostb/daggerfall-js-source/releases/latest';
 const { isNewerRelease } = require('./lib/updateCheck.cjs');
-const { testRelease, testReleaseNews, testReleaseDownload, testGameAssets, fetchTestPackRange, retryGitHub } = require('./lib/testBuildUpdates.cjs');
+const { testRelease, testReleases, testReleaseDownload, testGameAssets, fetchTestPackRange, retryGitHub } = require('./lib/testBuildUpdates.cjs');
 const { updateTransport } = require('./lib/autoUpdate.cjs');
 const { UNLOAD_ASK, leaves, restartAsk, reinstallAsk, installFailedAsk, goesAhead } = require('./lib/shellDialogs.cjs');
 const { goneAsk, restarts, hangAsk, restartsHung, createStopCount, goneLine, logWith } = require('./lib/rendererGone.cjs');   // FIELD BUGS 2026-10-21b RENDERER-GONE
@@ -753,7 +747,7 @@ async function askUpdater() {
     const setup = await TEST_RELEASES.setupLink();
     const prefix = 'https://github.com/' + TEST_RELEASES.repository + '/releases/download/';
     const tail = setup?.startsWith(prefix) ? setup.slice(prefix.length) : '';
-    if (!/^dfo-0412-v13\.12\.[1-9]\d*\/DFO-04\.12-Setup\.exe$/.test(tail)) throw new Error('Invalid shell release');
+    if (!/^dfo-1311-v13\.11\.[1-9]\d*\/DFO-13\.11-Setup\.exe$/.test(tail)) throw new Error('Invalid shell release');
     autoUpdater().setFeedURL({ provider: 'generic', url: setup.slice(0, setup.lastIndexOf('/') + 1), useMultipleRangeRequest: false });
   }
   access?.throwIfAborted();
@@ -794,7 +788,7 @@ function saveNews(items) {
 }
 
 function publishReleaseNews(releases) {
-  const items = newsFrom(TEST_UPDATE_BUILD ? testReleaseNews(releases) : releases);
+  const items = newsFrom(TEST_UPDATE_BUILD ? testReleases(releases) : releases);
   saveNews(items);
   launcherDispatch({ type: 'news', items });
 }
@@ -802,13 +796,29 @@ function publishReleaseNews(releases) {
 /** The recent releases' patch notes, for the launcher's news panel: kept,
  *  and handed to the launcher; the cached list stays up when GitHub does
  *  not answer. */
-async function fetchNews() {
+let newsRequest;
+function fetchNews() {
+  newsRequest ??= refreshReleaseNews().finally(() => { newsRequest = undefined; });
+  return newsRequest;
+}
+
+async function refreshReleaseNews() {
   try {
-    const options = { headers: { 'User-Agent': 'daggerfall-js-app', Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(10000) };
-    const res = await (TEST_RELEASES ? TEST_RELEASES.releases(options) : net.fetch(RELEASES_LIST_API, options));
+    const options = { headers: { 'User-Agent': 'daggerfall-js-app', Accept: 'application/vnd.github+json' }, cache: 'no-cache', signal: AbortSignal.timeout(8000) };
+    const res = await (TEST_RELEASES && !TEST_CONFIG.public
+      ? TEST_RELEASES.releases(options)
+      : net.fetch(RELEASES_LIST_API, options));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    publishReleaseNews(await res.json());
-  } catch { launcherDispatch({ type: 'news-failed' }); }
+    const rows = await res.json();
+    if (!Array.isArray(rows) || (TEST_RELEASES && !testRelease(rows))) throw new Error('No test releases on the first page');
+    publishReleaseNews(rows);
+  } catch {
+    if (TEST_CONFIG?.public && !launcher?.state.news.items.length) {
+      const rows = await TEST_RELEASES.staticIndex();
+      if (rows) { publishReleaseNews(rows); return; }
+    }
+    launcherDispatch({ type: 'news-failed' });
+  }
 }
 
 /** An update, told to the game: a HUD line (app/preload.cjs keeps it for a
@@ -1128,17 +1138,17 @@ async function fetchLatestRelease() {
     if (TEST_ACCESS && !testSession) return null;
     const options = { headers: { 'User-Agent': 'daggerfall-js-app', Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(10000) };
     const access = testSession?.signal;
+    const releaseSignal = access ? AbortSignal.any([access, options.signal]) : options.signal;
     const res = TEST_RELEASES
       ? await retryGitHub(() => TEST_RELEASES.releases({
-        ...options, cache: 'no-store',
-        signal: access ? AbortSignal.any([access, AbortSignal.timeout(10000)]) : options.signal,
-      }), { signal: access })
+        ...options, cache: 'no-cache', signal: releaseSignal,
+      }), { signal: releaseSignal })
       : await net.fetch(RELEASES_LATEST_API, options);
     if (TEST_ACCESS) testReleaseHttp = res.ok ? undefined : res.status;
     if (!res.ok) return null;
     const data = await res.json();
     access?.throwIfAborted();
-    if (TEST_ACCESS) publishReleaseNews(data);
+    if (TEST_ACCESS && !TEST_CONFIG.public) publishReleaseNews(data);
     const json = TEST_RELEASES ? testRelease(data) : data;
     const tag = typeof json?.tag_name === 'string' ? json.tag_name : null;
     const url = typeof json?.html_url === 'string' && /^https:\/\/github\.com\//.test(json.html_url)
@@ -1295,7 +1305,7 @@ async function askGame() {
       if (TEST_CONFIG?.nsis) {
         const setup = await TEST_RELEASES.setupLink();
         access.throwIfAborted();
-        const shell = /\/dfo-0412-v(13\.12\.\d+)\//.exec(setup ?? '')?.[1];
+        const shell = /\/dfo-1311-v(13\.11\.\d+)\//.exec(setup ?? '')?.[1];
         if (shell && isNewerRelease(app.getVersion(), 'app-v' + shell)) return 'installer';
       }
       return 'current';
@@ -1443,7 +1453,9 @@ let recheckTimer = null;
 function startRechecks() {
   if (recheckTimer || !updateChecksEnabled()) return;
   recheckTimer = setInterval(async () => {
-    if (!updateChecksEnabled() || (TEST_ACCESS && (!testSession || Date.now() - lastVerifiedAccess > 45000))) return;
+    if (!updateChecksEnabled()) return;
+    if (launcher) fetchNews();
+    if (TEST_ACCESS && (!testSession || Date.now() - lastVerifiedAccess > 45000)) return;
     // DA13: the game's own channel first; the installer's path answers only what it cannot carry
     if (await askGame() !== 'installer') return;
     if (currentUpdateTransport() === 'updater') {
@@ -2250,6 +2262,12 @@ function runLauncher() {
   };
   buildMenu();
   if (TEST_ACCESS) {
+    if (TEST_CONFIG.public) {
+      TEST_RELEASES.staticIndex().then((rows) => {
+        if (rows && launcher && !launcher.state.news.items.length) publishReleaseNews(rows);
+      });
+      fetchNews();
+    }
     launcher.win.on('focus', refreshTestPlay);
     refreshTestPlay();
   } else if (checkEnabled) {
@@ -2617,29 +2635,6 @@ ipcMain.on('dagger:restart-for-update', (e) => {
   if (gameWindow && !gameWindow.isDestroyed() && e.sender === gameWindow.webContents) restartForUpdate();
 });
 ipcMain.on('dagger:relock', (e) => { e.sender.executeJavaScript('globalThis.__daggerRelock?.()', true).catch(() => {}); });
-
-// The game's own Discord sign-in (src/ui/accountFlow.js): the system browser is sent back to a loopback listener
-// (lib/discordBack.cjs), which only this process can open. One at a time, for the game's own window alone; a newer
-// sign-in lets the older one go.
-let gameDiscordBack = null;
-const fromGame = (e) => !!gameWindow && !gameWindow.isDestroyed() && e.sender === gameWindow.webContents;
-ipcMain.handle('dagger:discord-back-open', async (e) => {
-  if (!fromGame(e)) return null;
-  gameDiscordBack?.close();
-  const { listenForDiscord } = require('./lib/discordBack.cjs');
-  gameDiscordBack = await listenForDiscord();
-  return gameDiscordBack.back;
-});
-ipcMain.handle('dagger:discord-back-wait', async (e, state) => {
-  if (!fromGame(e) || !gameDiscordBack) return null;
-  const listener = gameDiscordBack;
-  listener.expect(String(state ?? ''));
-  const got = await listener.received;
-  if (gameDiscordBack === listener) gameDiscordBack = null;
-  return got;
-});
-
-app.on('will-quit', () => gameDiscordBack?.close());
 
 app.whenReady().then(() => {
   if (!isSingleInstance) return;   // quitting; do not raise a window on the way out

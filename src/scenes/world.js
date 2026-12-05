@@ -55,7 +55,7 @@ import { arenaReplaysRestore } from '../systems/arena/arenaReplay.js';   // AREN
 import { createArenaGate, nearArenaGate } from './arena/arenaGate.js';   // ARENA3; ARENA4b: the Herald's choice and the pause door's banner too
 import { createArenaOnline } from './arena/arenaOnline.js';   // ARENA4: the arena online - the hall, a relay's bout, the boards and the receipts
 import { arenaFloorRoomOf } from '../net/arena/arenaLaw.js';   // ARENA4: a bout's room (ARENA4b: or the hour's exhibition's)
-import { DEFAULT_ACCOUNT_SERVICE, accountArena, accountIliac, iliacRefusalText, onHomeOrders, accountGambit } from '../net/accountClient.js';   // ARENA4: the arena's records on the account service; CARDS10: Iliac Hand's season board; AUDIT CARDS-6 E14: and its refusals' own words
+import { accountArena, accountIliac, iliacRefusalText, onHomeOrders, accountGambit } from '../net/accountClient.js';   // ARENA4: the arena's records on the account service; CARDS10: Iliac Hand's season board; AUDIT CARDS-6 E14: and its refusals' own words
 import { fighterIdentity } from '../systems/arena/arenaFighters.js';   // ARENA4: the relay's fighters billed by the bout's seed
 import { bossStandIn } from '../world/gate/gateBoss.js';   // ARENA4: my opponent's stand-in for the formulas
 import { closeArenaDoor, arenaDoorOpen } from '../ui/arena/arenaDoor.js'; import { createArenaSessionButton } from '../ui/arena/arenaSessionButton.js';   // HOTFIX 1003f: the session's button on the screen   // ARENA4: the window goes when a bout calls
@@ -640,6 +640,7 @@ import { seedStartingEquipment } from '../systems/equip.js';   // U8h: the worn-
 import { loadSpellIndex, handHeroGenderToGrammar } from '../systems/chargenSession.js';   // S3c/U9; L10N3g: the hero's gender to the grammar
 import { testEntryById, testRoomOnlineRefused, TEST_ROOM_OFFLINE_TEXT, TEST_SEA, TEST_SEA_TEXT, enableTestSea } from '../systems/testRoom.js';   // TR3: the Test Room's one home; TSR4: the ride; AUDIT SET D4: its character's online refusal
 import { publishBootParams, refuseOnlinePowerFlags, BOOT_DOOR_KEYS } from '../systems/online/onlineLane.js';   // AUDIT SET D4: a refused Test Room boot drops `online` from the URL the lane reads; REALM P0.1: the URL's powers stay offline
+import { preloadChargenArt } from '../ui/chargenArt.js';   // U10
 import { preloadMessageBoxArt } from '../ui/messageBox.js';   // U11
 import { buildingDataForDoor, locationBuildings, BUILDING_KEY_0, blockBuildingCount } from '../systems/talk/talkTopics.js';   // E2: the shop identity   // H2: every building, with its key   // AUDIT 58: BuildingDirectory.buildingKey0, the key both ship interiors are filed under
 import { hitSoundFor, swingSoundFor, ENEMY_HIT_VOLUME, PLAYER_HIT_VOLUME } from '../systems/soundClips.js';   // AUDIT 58: DFU's two hit volumes
@@ -1377,24 +1378,7 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
   const privateHost = privateBoot(params, publishBootParams, () => playerEntity.name);
   const realmNew = params.has('online') && params.has('realmnew');
   const realmIoNow = () => realmIo({ fetch: (u, i) => globalThis.fetch(u, i), storage: appStorage() });
-  const joining = params.has('online') && params.has('realm') && params.has('load');
-  const realmAt = joining ? { io: realmIoNow(), id: params.get('realm') } : null;
-  let characterSessions = null;
-  if (realmAt && !privateHost && realmAt.io?.base.replace(/\/$/, '') === DEFAULT_ACCOUNT_SERVICE) {
-    const official = await import('../net/officialSession.js');
-    await official.installOfficialSession();
-    characterSessions = await official.realmAccount.characterSessions();
-  }
-  const realmBoot = !realmAt ? null : characterSessions
-    ? await characterSessions.openCharacter(realmAt, {
-      params,
-      words: {
-        now: () => bootLine('world'),
-        say: (line) => bootLoading.line(line),
-        back: (line) => bootLoading.line(line),
-      },
-    })
-    : await openRealmBoot(realmAt, bootLoading);
+  const realmBoot = params.has('online') && params.has('realm') && params.has('load') ? await openRealmBoot({ io: realmIoNow(), id: params.get('realm') }, bootLoading) : null;
   if (realmBoot && !realmBoot.ok) { noteRealmBootRefused(globalThis.sessionStorage, realmBoot); exitToTitleMenu(); return; }
   const realmRefused = params.has('online') && !realmBoot && !realmNew;
   if (realmRefused) { params.delete('online'); publishBootParams(params); }
@@ -1402,10 +1386,7 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
   /** The playing tab's session over the realm character (systems/realmSaves.js): every save of it is the service's
    *  checkpoint (the composers' sink, scenes/shared.js realmSaveSink), and its end - another tab joined it, it was
    *  deleted, the account signed out - takes the player to the door with the reason. */
-  const sessionOptions = realmBoot && { ...realmAt, lease: realmBoot.lease, seq: realmBoot.seq, gzip: realmBoot.gzip, onLost: (why) => realmLost(why) };
-  const realmSession = !sessionOptions ? null : characterSessions
-    ? characterSessions.attachCharacter(sessionOptions, { entity: playerEntity })
-    : createRealmSession(sessionOptions);   // REALM-GZIP: packed when the join said so
+  const realmSession = realmBoot ? createRealmSession({ io: realmIoNow(), id: params.get('realm'), lease: realmBoot.lease, seq: realmBoot.seq, gzip: realmBoot.gzip, onLost: (why) => realmLost(why) }) : null;   // REALM-GZIP: packed when the join said so
   // LEGACY7 (bible/06-Systems/Legacy-Arc.md section 9): ONLINE, PROJECT LEGACY'S LINES ARE THE REALM'S - read into the
   // device's store before any save is restored (a death another device wrote stands here), written after each of the
   // device's writes; and the account's living realm characters, the question "is there a save of this member?" online
@@ -1859,7 +1840,7 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
   // the far ring below takes the same lane, so the horizon lights as the
   // ground does.
   const lightingOn = syncLightingLane(renderer);
-  const farRing = !ringDisabled() ? new FarRingRenderer(renderer.gl, { renderer, mid: terrainGen }) : null;   // EL1: the renderer's lighting lane; OW-HORIZON: and its focus and cloud deck, each frame
+  const farRing = (isEnhanced() && !ringDisabled()) ? new FarRingRenderer(renderer.gl, { renderer, mid: terrainGen }) : null;   // EL1: the renderer's lighting lane; OW-HORIZON: and its focus and cloud deck, each frame
   const _ringOrigin = [0, 0, 0];
 
   // One location per map pixel game-wide (pinned corpus invariant).
@@ -2779,17 +2760,17 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
   const groundDrawnMeans = new Map();   // AUDIT GRASS-LIT2 B2: archive -> the uploaded mod tile set's record means (null: the classic file's)
   // PERF1: the density pref is a fraction of the lab's field; 0 is the
   // same as ?grass=off - no renderer, no field, nothing drawn.
-  const landscapePlants = tamrielLandsOn();
   const grassDensity = Math.max(0, Math.min(1, Number(getPref('grassDensity')) || 0)) * LAB_GRASS.density;
-  const labGrass = getPref('enhancedEnvironments') && grassDensity > 0 && pageParam('grass') !== 'off'
+  const labGrass = isEnhanced() && getPref('enhancedEnvironments') && grassDensity > 0 && pageParam('grass') !== 'off'
     ? new LabGrassRenderer(renderer.gl, { provoke: pageParam('provoke') !== 'last' }) : null;   // GRASS-ON: `?provoke=last` draws the field under GL's own convention, to time it both ways (render/labGrass.js)
+  const landscapePlants = tamrielLandsOn();
   let labGrassField = null;   // GR5: the world-anchored field, filled a cell or two a frame
   if (labGrass) discSlotCount(LAB_GRASS.span);   // PERF-EXT20: the field's one sweep, paid here behind the loading screen - every createGrassField after reads the memo
   const grassNormalScratch = [0, 1, 0];   // GRASS-LIT2: the slope's answer, one array for every blade (the placer copies it)
   let gustPhase = 0, gustWind = [0, 0];   // AUDIT MEADOW1: the gust wave's phase the crossings carried, and the wind it was last drawn under (systems/wind/windDrive.js gustClock)
   let hccGroundMoved = null;   // DISC20-C: the horse-cart pool's re-stand over a pixel just built - bound once the pool is (the boot's first pixel builds before it)
   let rideGround = null;   // AUDIT LANDFORMS II G1/G2: what rides a rebuilt pixel's ground - bound once the pools and the player are (BOOT-TDZ2)
-  // WATER1: the water surface follows its setting and `?water=off`
+  // WATER1: the water surface - enhanced skin, its own switch, `?water=off`
   // the kill door. A draw only: nothing here tells the game where water is.
   const waterOn = waterSwitchOn();   // FT6: the one composition (render/waterSurface.js)
   renderer.waterBed = waterOn;   // WATER-NEXT 2: the ground under the enhanced water is a bed (render/waterBedGlsl.js)
@@ -3533,7 +3514,7 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
   const livingIndoorsStep = (dt) => {
     if (!livingWorldOn() || _mode() !== 'interior') { if (livingIndoors?.size || livingIndoors?.spots().length) livingIndoors.clear(); return; }   // LW-FIX1: a room with nobody in it let go too (a house asleep) - the next way in sounds it again
     livingIndoors ??= createLivingIndoors({
-      sprites: familyRoomSprites(createTravellerSprites({ renderer, getTexture, getFlats: () => pipeline.flatsFile?.(), uploadRecordFrame, living: _livingIndoorsDoor, laneName: 'room' }), (familyRoom ??= makeFamilyBodies()), _livingIndoorsDoor),   // LEGACY7 part four: the line in its own body, the rest as before
+      sprites: familyRoomSprites(createTravellerSprites({ renderer, getTexture, uploadRecordFrame, living: _livingIndoorsDoor, laneName: 'room' }), (familyRoom ??= makeFamilyBodies()), _livingIndoorsDoor),   // LEGACY7 part four: the line in its own body, the rest as before
       building: () => {
         const b = modes?.interiorBuilding;
         const town = b ? livingTownOfMap(b.townMapId ?? 0) : null;
@@ -3793,7 +3774,7 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
     world: livingTripWorld, mpm: PERSON_MOVE_SPEED / livingBaseRate(), clock: skyMinutes, baseRate: livingBaseRate,
     sceneOf: (nx, nz) => tvSceneOf(nx, nz, 0),
     here: () => (playerSpawned ? state.worldCoords(walkMode ? player.pos : cam.pos) : null),
-    sprites: createTravellerSprites({ renderer, getTexture, getFlats: () => pipeline.flatsFile?.(), uploadRecordFrame, living: _livingRoadsDoor }),
+    sprites: createTravellerSprites({ renderer, getTexture, uploadRecordFrame, living: _livingRoadsDoor }),
     teams: createRoadTeams({ renderer, presentation: () => hcc.presentation, collider: () => collider, horses3d: mwViewHorseRig }),   // COATS3D: their horses 3D on the Morrowind lane   // LW10: the wagon trains, with Horse Cart and Cargo's own pieces
     memo: _livingTripMemo, relations: () => livingRelations, playerName: () => playerEntity.name ?? '', weather: () => weather,
     foeName: livingFoeWord,   // LW4: what besets a party, on its mark
@@ -4986,7 +4967,7 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
     renderer.destroyMesh(p.terrain);
     p._bed = { sheet: grid.positions, normals: grid.normals, depths: bed?.depths ?? null, sheetDepths: bed?.sheetDepths ?? null, halo, pondDeferred: !!p._dwBytes };
     p.terrain = pondTerrain(renderer, p.px, p.py, bedBytesOf(p), p._bed, bed?.positions ?? grid.positions, bed?.normals ?? grid.normals,
-      stride === 1 ? TERRAIN_INDICES : TERRAIN_INDICES_LOD, p.paths, !p._dwBytes, p.buildingAt, p.houseBank);
+      stride === 1 ? TERRAIN_INDICES : TERRAIN_INDICES_LOD, p.paths, p.pondsOn && !p._dwBytes, p.buildingAt, p.houseBank);
     seatFlora(p, renderer);
   }
   /** WATER-NEXT 2: a pixel's bed as the host keeps it - the grid AS IT STOOD (the water's sheet, and its normals for a
@@ -5656,7 +5637,7 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
     p._bed = bed;
     if (bed && p._dwBytes) bed.pondDeferred = true;
     p.terrain = pondTerrain(renderer, p.px, p.py, bedBytesOf(p), bed, grid.bed?.positions ?? grid.positions, grid.bed?.normals ?? grid.normals,
-      stride === 1 ? TERRAIN_INDICES : TERRAIN_INDICES_LOD, p.paths, !p._dwBytes, p.buildingAt, p.houseBank);
+      stride === 1 ? TERRAIN_INDICES : TERRAIN_INDICES_LOD, p.paths, p.pondsOn && !p._dwBytes, p.buildingAt, p.houseBank);
     const waterIndices = waterOn ? buildWaterIndices(p._dwBytes ?? p.tilemapBytes, stride) : null;   // DW-F: the cap's TileMap, where it patched one
     p.water = waterIndices ? renderer.createWaterSheet(waterIndices, waterSheetOf(bed, p.terrain)) : null;
     p._stride = stride;
@@ -6495,6 +6476,7 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
     getFactionData: (id) => _questStore()?.dict.get(id) ?? null,
   });
   preloadInventoryArt({ renderer, fetchBytes, palette });   // U8d: INVE00I0/01I0 warm at boot
+  preloadChargenArt({ renderer, fetchBytes, palette });   // U10: CHAR0*/PICK00/TMAP00 warm at boot
   preloadMessageBoxArt({ renderer, fetchBytes, palette });   // U11: SPOP/BUTTONS warm at boot
   preloadRestArt({ renderer, fetchBytes, palette });   // D3: REST00I0/01I0/02I0 for the rest window's two pages
   preloadTravelMapArt({ renderer, fetchBytes, palette })   // W1: TRAV0I00/01/03/04 + the FMAP palette warm at boot
@@ -32312,7 +32294,7 @@ const _pixelOrder = [];   // NEAR-FIRST: the frame's pixel walk, nearest first -
         const kin = person.living?.res;
         if (kin?.look && (familyStreet ??= makeFamilyBodies()).stand(kin, batch.origin, person.yaw, person.state === 'move')) continue;
         livePersonBatches.push(batch);
-        if (_folkOn) { const a = person.living?.res ? residentWalkerActor(person, batch.origin, pipeline.flatsFile?.(), person.guard ? watchColors() : null) : folkActor(person, batch.origin, p.population.race, person.guard ? watchColors() : null); if (a) folkStreet.offer(a, batch); else batch.castOnly = false; }   // MWNPC7: a walker offered their body; AUDIT MW-NPC C4: a living resident as themselves - the billboard casts alone where it stands   // AUDIT MW-NPC II K1: a beggar's picture keeps the street (null)
+        if (_folkOn) { const a = person.living?.res ? residentWalkerActor(person, batch.origin, pipeline.flatsFile?.()) : folkActor(person, batch.origin, p.population.race); if (a) folkStreet.offer(a, batch); else batch.castOnly = false; }   // MWNPC7: a walker offered their body; AUDIT MW-NPC C4: a living resident as themselves - the billboard casts alone where it stands   // AUDIT MW-NPC II K1: a beggar's picture keeps the street (null)
         else batch.castOnly = false;
       }
     }

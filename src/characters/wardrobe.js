@@ -722,6 +722,7 @@ function clothierSet(n, race) {
     [Pants]: 'misc_trsrs_' + variant(['02a', '02c', '03a', '03f']), [Shoes]: 'highelf_boot_01' + variant('abcd'),
   };
   if (n.fabric === 'greenApron') return { [Shirt]: 'misc_shirt05a', [Pants]: 'blacksmith_apron01', [Shoes]: 'misc_boots_01b' };
+  if (n.fabric === 'blueRust') return { [Shirt]: 'misc_shirt09a', [Skirt]: 'misc_skirt08a', [Shoes]: 'highelf_boot_01a' };
   const fabric = {
     blue: ['08a', ''], green: ['05a', 'x'], red: ['02a', 'z'],
     violet: ['04a', null], purple: ['04a', null], gray: ['03b', null],

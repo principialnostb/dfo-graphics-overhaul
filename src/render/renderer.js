@@ -1,5 +1,5 @@
-import { SURFACE_MATERIAL_GLSL } from '../combat/blood/bloodSurface.js';
 import { drawFlyingCreatures, releaseFlyingPose } from './giantBat.js';
+import { SURFACE_MATERIAL_GLSL } from '../combat/blood/bloodSurface.js';
 import { groundRelief } from '../world/terrain/groundRelief.js';
 import { pondSoilLayer, MAX_GROUND_LAYERS } from './pondSoilTexture.js';
 import { groundFinishGlsl } from './groundFinishGlsl.js';
@@ -8726,7 +8726,7 @@ void main() { vec4 t = texture(uTex, vUV); if (t.a < 0.5) discard; outColor = ve
    *  that draw the enhanced water set it; the classic skin never does */
   waterBed = false;
   /** ROAD-LOOK: whether a road's edge is blended into its ground (render/roadEdgeGlsl.js) - the page's, taken as the renderer
-   *  is made (roadEdgesOn: `?roadedges=off` the kill door); off, every tile is its own, as DFU draws it */
+   *  is made (roadEdgesOn: the enhanced skin, `?roadedges=off` the kill door); off, every tile is its own, as DFU draws it */
   roadEdges = roadEdgesOn();
   /** COAST-LOOK: whether the ground's kinds are blended and the sea cut on their line (render/groundEdgeGlsl.js) - the
    *  page's, taken as the renderer is made (coastEdgesOn: the enhanced skin, `?coastedges=off` the kill door); off, every

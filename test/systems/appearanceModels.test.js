@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { appearanceHairPool, distinctAppearanceModels, playerBodyRows } from '../../src/formats/morrowind/mwFirstPerson.js';
 import { HAIR_SWATCHES, hairColorMips, hairGeometryKey, normalizeSavedHairColor, selectHairBatches } from '../../src/characters/hairColor.js';
+import { prepareHairTints } from '../../src/characters/hairPreparationClient.js';
 
 test('editor combines installed same-sex hair across races and collapses mesh aliases', () => {
   const makeHair = (id, race, model, female = false) => ({ id, race, model, female, slot: 'hair', playable: true, skin: true });
@@ -28,15 +29,11 @@ test('editor combines installed same-sex hair across races and collapses mesh al
   assert.equal(hair({ appearanceHairId: 'same' }), 'same');
   const selected = playerBodyRows(parts, 'nord', false, { has, appearanceHairId: 'same' }).find(row => row.slot === 'hair');
   assert.equal(selected.earRecord.id, 'nord');
-  assert.equal(selected.splitHair, true, 'the editor combines the selected hairstyle with the original ears');
 
   assert.equal(hair({ appearanceHairId: 'female' }), 'nord');
   assert.equal(hair({ appearanceHairId: 'same', walk: { hair: 0 } }), 'same');
   const npc = playerBodyRows(parts, 'nord', false, { has, walk: { head: 0, hair: 0 }, appearanceHairId: 'same' }).find(row => row.slot === 'hair');
-  assert.equal(npc.record.id, 'same', 'the NPC wears the authored hair mesh, including its ears and hairline');
-  assert.equal(npc.earRecord, undefined);
-  assert.equal(npc.splitHair, undefined);
-  assert.equal(npc.earsOnly, undefined);
+  assert.equal(npc.earRecord.id, 'nord');
 });
 
 test('hair tint copies only hair mip pixels and preserves alpha', () => {
@@ -114,17 +111,19 @@ test('hair tint strengthens strand detail without sampling transparent atlas pad
   assert.deepEqual(detailed.slice(4, 16), tint(darkPadding).slice(4, 16));
 });
 
-test('moving hair window preserves the reference filter at atlas edges, holes and alpha cutoffs', () => {
-  for (const [width, height] of [[1, 12], [13, 1], [9, 15]]) {
-    const bytes = Uint8Array.from({ length: width * height * 4 }, (_, index) => {
-      const pixel = Math.floor(index / 4);
-      const y = Math.floor(pixel / width);
-      if (index % 4 === 3) return y >= 3 && y <= 8 ? 0 : [127, 128, 255][pixel % 3];
-      return (index * 119 + y * 43) % 256;
-    });
-    for (const color of ['#d7ae68', '#161319']) {
-      const tint = rgba => hairColorMips([{ width, height, rgba }], 'hair', color)[0].rgba;
-      assert.deepEqual(tint(bytes), tint(Float64Array.from(bytes)));
-    }
+test('prepared hair uses the original mip pixels and alpha for each actor colour', async () => {
+  const mips = [16, 8, 4, 2, 1].map(width => ({
+    width, height: width, rgba: Uint8Array.from({ length: width * width * 4 }, (_, i) => (i * 47 + width) % 256),
+  }));
+  const original = structuredClone(mips);
+  const colors = ['#bc9058', '#332018'];
+  const pieces = [{ slot: 'hair', material: { textureFile: 'hair.dds' } }];
+  const textures = new Map([['hair.dds', { image: { mips } }]]);
+  const prepared = await Promise.all(colors.map(color => prepareHairTints(pieces, textures, color)));
+  for (const [i, color] of colors.entries()) {
+    assert.deepEqual(prepared[i].get(mips), hairColorMips(structuredClone(mips), 'hair', color));
+    const again = await prepareHairTints(pieces, textures, color.toUpperCase());
+    assert.equal(again.get(mips), prepared[i].get(mips));
   }
+  assert.deepEqual(mips, original);
 });

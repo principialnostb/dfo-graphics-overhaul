@@ -133,10 +133,10 @@ import { transferSkin, sourceSkin, fitLift, liftBatch, fitGarmentClearance, equi
 import { rebuildNormals } from './mwCloakPhysics.js';
 import { getTextKeyTime, animVelocity, collectTextKeys, normalizeTextKeys, clipGroups, resetClip, parseAnimGroups, extractTracks } from './mwAnim.js';
 import { mat33Mul } from './mwNifMesh.js';   // AUDIT 68 S11-affine-dup: the one row-major 3x3 product
-import { batchMoves, posePartBatch, nodeAffineAt, nodeClockAt, clockFor } from './mwPartClock.js';   // MW-BOW1: a part's own clock
-import { applyClimbRig } from '../../combat/climbRig.js';   // CLIMB6: the climb's pose on the rig's own bones
+import { batchMoves, posePartBatch, nodeAffineAt, nodeClockAt, clockFor } from './mwPartClock.js';   // A part's own clock
+import { applyClimbRig } from '../../combat/climbRig.js';   // The climb's pose on the rig's own bones
 import { garmentSideBatch, visibleBodyLegBatch } from './mwGarmentMaterials.js';
-import { applyMirrorRig, limbSkeleton, offWeaponBoneAddon, WEAPON_BONE_LEFT_SOURCE, mirrorBindSources } from '../../combat/twoHands/mirrorRig.js';   // TWO-HANDS: the second hand - an arm, or the body, in the mirror; the left hand's weapon bone   // MIRROR-BIND: the skins it is mirrored by
+import { applyMirrorRig, limbSkeleton, offWeaponBoneAddon, WEAPON_BONE_LEFT_SOURCE, mirrorBindSources } from '../../combat/twoHands/mirrorRig.js';   // The second hand - an arm, or the body, in the mirror; the left hand's weapon bone   // MIRROR-BIND: the skins it is mirrored by
 import { normalizeVfsPath } from './mwTexture.js';
 import { pageParam } from '../../systems/pageQuery.js';
 import { OWN_HEADS, ownFacePools } from '../../characters/ownModels/ownHeadModels.js';   // MW-HEADS1: the port's own heads and hairs - a race's pools where it has them
@@ -197,33 +197,8 @@ export const DF_STRIKE_TO_MW_ATTACK = Object.freeze({
   StrikeUp: 'thrust',
 });
 
-/**
- * MS1 - THE BACKHAND (Mac, 2026-09-12: "classic Daggerfall has a swing
- * animation for left and right while Morrowind only has the animation
- * that swings right to left. Could we insert a mirrored swing so you're
- * able to swing all directions?" - and, of a mirror that changed hands,
- * "There must be a way to keep it correctly in the correct hand.").
- *
- * Morrowind's slash is ONE motion: the weapon hand sweeps from the
- * actor's right across to the left. A mirror would send it the other
- * way, but a mirror swaps hands. What keeps the sword in the right hand
- * and sends it left-to-right is the SAME clip run BACKWARDS: the
- * follow-through reversed is a wind-up that carries the arm across the
- * body to the left, the release reversed sweeps the blade from left to
- * right, and the wind-up reversed settles the arm from its cocked side
- * back to rest. That is a backhand - the stroke a right-hander actually
- * makes to swing left-to-right - on the right arm, with the sword where
- * it is. StrikeLeft is Morrowind's own slash (the blade comes from
- * screen-right and crosses to the left); StrikeRight is the backhand.
- * The chops and the thrust have no side a reversal would honour (a chop
- * backwards is an uppercut), and a shot is one draw.
- *
- * SHIELD-GUARD (2026-10-26): NOR A FIST. Hand-to-hand's slash is a hook, and backwards it is a punch pulled: its
- * reversed follow-through throws the right fist 45 units forward before the release (0.53 s, up to 784 units/s), and
- * the reversed release - where the blow lands - snaps it back 59 units, the left fist thrown out 26 (retail
- * xbase_anim.kf, "handtohand"; the first person's .1st clip pulls its right fist back 37 units the same way). The
- * fists' StrikeRight is their own hook, played forward.
- */
+/** Reverse the chosen Morrowind strikes to provide the alternating backhand required by the Daggerfall attack
+ * directions. */
 export const REVERSED_STRIKES = Object.freeze(['StrikeRight']);
 export const strikeReversed = (strike, weaponType = null) => REVERSED_STRIKES.includes(strike) && weaponType !== MW_WEAPON_TYPE.HandToHand;
 
@@ -257,7 +232,7 @@ export function attackKeys(attackType, strength = 0, { reversed = false } = {}) 
   const follow = shoot
     ? { start: `${attackType} follow start`, stop: `${attackType} follow stop` }
     : { start: `${attackType} ${word} follow start`, stop: `${attackType} ${word} follow stop` };
-  // MS1: THE BACKHAND is the forward sections in reverse order, each
+  // THE BACKHAND is the forward sections in reverse order, each
   // played backwards - the key PAIRS stay in file order (resetClip
   // wants start before stop) and the clip state carries `reversed`,
   // which the pose reads as startTime + stopTime - time. A shot never
@@ -566,7 +541,7 @@ export function composeStanceGroup(base, type, hasGroup) {
  * the player's own first-person rig.
  */
 /**
- * MW-D26: THE MOVEMENT STATE - refreshCurrentAnims' movestate ladder
+ * THE MOVEMENT STATE - refreshCurrentAnims' movestate ladder
  * (character.cpp:2297-2330) minus the swim family (deferred with the
  * port's swim animations; recorded, not faked). The strafe test is the
  * reference's own 2:1 (character.cpp:2085 - mIsStrafing when the side
@@ -590,7 +565,7 @@ export function movementAnimState({
 }
 
 /**
- * MW-D26: the movement group's WEAPON suffix and its fallbacks
+ * The movement group's WEAPON suffix and its fallbacks
  * (refreshMovementAnims, character.cpp:674-708). The suffix ladder is
  * fallbackShortWeaponGroup's, which composeStanceGroup already IS
  * (asked short, then the 2c/1h fallback for real weapons, then the
@@ -625,7 +600,7 @@ export function composeMovementGroup(base, type, hasGroup) {
 }
 
 /**
- * MW-D39: THE JUMP STATE - update()'s in-air derivation
+ * THE JUMP STATE - update()'s in-air derivation
  * (character.cpp:2195-2296), the ANIMATION half only. The same block's
  * fall damage, Acrobatics progression, knockdown and landing sounds
  * are DFU's own laws in this port (fallwater/footsteps own them; the
@@ -1214,36 +1189,6 @@ export function distinctAppearanceModels(records, has) {
   return [...byModel.values()];
 }
 
-/** Walkers share the race's available head meshes. Aliases must not consume a turn in the crowd. */
-export function crowdHeadPool(records, has) {
-  const ids = new Set(distinctAppearanceModels(records, has).map(choice => choice.id));
-  return records.filter(record => ids.has(record.id));
-}
-
-// Match the visible features of the original walking sprites. These are BODY IDs
-// shared by the base game and Westly's replacements. The seed still picks within a group.
-const SPRITE_HEADS = [
-  { archives: [381, 382, 383, 384], race: 'redguard', sex: 'm', heads: ['03', '05'], hairs: ['00'], color: '#161319' },
-  { archives: [395, 396, 397, 398], race: 'redguard', sex: 'f', heads: ['01', '02', '04', '05'], hairs: ['01', '02', '04'], color: '#161319' },
-  { archives: [387, 388, 389, 390], race: 'nord', sex: 'm', heads: ['01', '05', '06'], hairs: ['04'], color: '#9a6b4d' },
-  { archives: [392], race: 'nord', sex: 'f', heads: ['01', '02', '06'], hairs: ['01', '05'], color: '#d7ae68' },
-  { archives: [393, 451, 452], race: 'nord', sex: 'f', heads: ['01', '02', '03', '06'], hairs: ['01', '05'], color: '#9a6b4d' },
-  { archives: [385, 394], race: 'breton', sex: 'm', heads: ['02', '05'], hairs: ['01'], color: '#332018' },
-  { archives: [386, 391], race: 'breton', sex: 'm', heads: ['01', '03', '06', '07'], hairs: ['01'], color: '#503124' },
-  { archives: [453, 456], race: 'breton', sex: 'f', heads: ['01', '04', '06'], hairs: ['02'], color: '#d7ae68' },
-  { archives: [454], race: 'breton', sex: 'f', heads: ['02', '03', '05'], hairs: ['03', '05'], color: '#9a6b4d' },
-  { archives: [455], race: 'breton', sex: 'f', heads: ['01', '02', '04', '06'], hairs: ['02', '05'], color: '#503124' },
-];
-
-export function spriteHeadProfile(archive, race, female) {
-  return SPRITE_HEADS.find(p => p.race === race && p.sex === (female ? 'f' : 'm') && p.archives.includes(archive));
-}
-
-/** Match an authored BODY suffix, whose spelling differs between race records. */
-export function spriteHeadRecords(records, numbers, slot) {
-  return records.filter(record => numbers.some(n => new RegExp(slot + '_?' + n + '$', 'i').test(record.id)));
-}
-
 /** WEREWOLF1: THE WEREWOLF'S HEAD AND HAIR - the BODY records `WerewolfHead`
  *  and `WerewolfHair`, looked up BY ID and nothing else (updateNpcBase,
  *  npcanimation.cpp:475-494: no race, sex, part or flag test; the actor's
@@ -1280,6 +1225,36 @@ export const poolRecord = (pool, id) => {
 export function curatedAnswersFace(pools, race, female, faceIndex, faceTable = FACE_TABLE) {
   const c = curatedFace(race, female, faceIndex, faceTable);
   return !!c && !!poolRecord(pools.heads, c.head) && !!poolRecord(pools.hairs, c.hair);
+}
+
+/** Walkers share the race's available head meshes. Aliases must not consume a turn in the crowd. */
+export function crowdHeadPool(records, has) {
+  const ids = new Set(distinctAppearanceModels(records, has).map(choice => choice.id));
+  return records.filter(record => ids.has(record.id));
+}
+
+// Match the visible features of the original walking sprites. These are BODY IDs
+// shared by the base game and Westly's replacements. The seed still picks within a group.
+const SPRITE_HEADS = [
+  { archives: [381, 382, 383, 384], race: 'redguard', sex: 'm', heads: ['03', '05'], hairs: ['00'], color: '#161319' },
+  { archives: [395, 396, 397, 398], race: 'redguard', sex: 'f', heads: ['01', '02', '04', '05'], hairs: ['01', '02', '04'], color: '#161319' },
+  { archives: [387, 388, 389, 390], race: 'nord', sex: 'm', heads: ['01', '05', '06'], hairs: ['04'], color: '#9a6b4d' },
+  { archives: [392], race: 'nord', sex: 'f', heads: ['01', '02', '06'], hairs: ['01', '05'], color: '#d7ae68' },
+  { archives: [393, 451, 452], race: 'nord', sex: 'f', heads: ['01', '02', '03', '06'], hairs: ['01', '05'], color: '#9a6b4d' },
+  { archives: [385, 394], race: 'breton', sex: 'm', heads: ['02', '05'], hairs: ['01'], color: '#332018' },
+  { archives: [386, 391], race: 'breton', sex: 'm', heads: ['01', '03', '06', '07'], hairs: ['01'], color: '#503124' },
+  { archives: [453, 456], race: 'breton', sex: 'f', heads: ['01', '04', '06'], hairs: ['02'], color: '#d7ae68' },
+  { archives: [454], race: 'breton', sex: 'f', heads: ['02', '03', '05'], hairs: ['03', '05'], color: '#9a6b4d' },
+  { archives: [455], race: 'breton', sex: 'f', heads: ['01', '02', '04', '06'], hairs: ['02', '05'], color: '#503124' },
+];
+
+export function spriteHeadProfile(archive, race, female) {
+  return SPRITE_HEADS.find(p => p.race === race && p.sex === (female ? 'f' : 'm') && p.archives.includes(archive));
+}
+
+/** Match an authored BODY suffix, whose spelling differs between race records. */
+export function spriteHeadRecords(records, numbers, slot) {
+  return records.filter(record => numbers.some(n => new RegExp(slot + '_?' + n + '$', 'i').test(record.id)));
 }
 
 export function playerBodyRows(parts, race, female, { beast = false, faceIndex = 0, faceTable = FACE_TABLE, faceMatch = null, faceRace = race, vampire = false, walk = null, has = null, ownHeads = false, appearanceHeadId = null, appearanceHairId = null } = {}) {   // MWNPC14: `vampire` the race's vampire head; MWNPC17: `walk` an NPC's { head, hair }; AUDIT MW-HEADS1: `has` the archives' (facePools); MW-HEADS2: `ownHeads` a player's - the port's own heads
@@ -1362,7 +1337,7 @@ export function playerBodyRows(parts, race, female, { beast = false, faceIndex =
         how = wantId ? `derived (curated "${wantId}" is not in these archives)` : 'derived';
       }
     }
-    const earRecord = slot === 'hair' && !walk && (appearanceHairId || appearanceHeadId) ? chosen : null;
+    const earRecord = slot === 'hair' && (appearanceHairId || (!walk && appearanceHeadId)) ? chosen : null;
     if (!walk || slot === 'hair') {
       const explicit = slot === 'head'
         ? poolRecord(sorted, appearanceHeadId)
@@ -1374,7 +1349,8 @@ export function playerBodyRows(parts, race, female, { beast = false, faceIndex =
       record: chosen,
       ...(earRecord ? { earRecord } : {}),
       ...(slot === 'hair' && walk?.face === 'bald' && !beast ? { earsOnly: true } : {}),
-      ...(slot === 'hair' && !walk && how?.startsWith('selected') ? { splitHair: true } : {}),
+      ...(slot === 'hair' && walk?.face === 'bald' && !beast ? { earsOnly: true } : {}),
+      ...(slot === 'hair' && how?.startsWith('selected') ? { splitHair: true } : {}),
       verdict: chosen ? (how ? `third-person record found, ${how}` : 'third-person record found') : 'NOTHING for this slot',
       counts: { all: sorted.length },   // AUDIT MW-HEADS1 (L2-F7): the pool chosen among - the port's own where it stands
     });
@@ -2017,12 +1993,9 @@ export function bindPartsInto(assembly, parts) {
         const sideBatch = !part.pairedFootwear && part.partName && garmentSideBatch(batch, geomFilter, bound.skinned);
         if (sideBatch) batch = sideBatch;
         else if (geomFilter && !shapeMatchesBone(batch.name, geomFilter)) continue;
-        // The full-body Better Bodies NIF bypasses ordinary per-slot skin rows.
-        // Apply the same worn-slot shadows section-by-section before drawing it.
         let betterBodiesSection = null;
         if (part.slot === 'betterBodies') {
-          if (Array.isArray(part.showSlots) && !betterBodiesSectionVisible(batch.name, part.showSlots)) continue;
-          const visible = visibleBodyLegBatch(batch, betterBodiesSectionKey(batch.name), part.hideSlots ?? []);
+          const visible = visibleBetterBodiesSection(batch, part);
           if (!visible) continue;
           ({ batch, key: betterBodiesSection } = visible);
         }
@@ -2031,10 +2004,7 @@ export function bindPartsInto(assembly, parts) {
         const whole = part.forearmShapesOnly ? batch : null;
         if (part.forearmShapesOnly && !(batch = armWeightedTriangles(batch))) { if (ridesTheArm(whole)) cuffWholes.push({ part, bone, whole }); continue; }
         if (part.handShapesOnly && isDonorCuffShape(batch)) continue;   // CUFF-FIT: and the donor its hands alone
-        // MW-D7: the piece KEEPS its batch, and `positions` is its own
-        // buffer - never an alias of batch.positions, which poseAssembly
-        // reads every frame. Aliasing them is the runaway the viewer
-        // documents at mwViewer.js:"Skinned batches are".
+        // MW-D7: the piece KEEPS its batch, and positions is its own buffer.
         // A section name alone is not proof that its geometry can replace the
         // retail arm. Missing skin bones are skipped by the skin blend; if we
         // mark such a section as supplied, its vanilla fallback is suppressed
@@ -2569,7 +2539,7 @@ export function poseAssembly(assembly, { tracks = null, sampleTrack = null,
     if (typeof globalThis.__mwPoseAssemblyProbe === 'function') globalThis.__mwPoseAssemblyProbe(assembly);
     return assembly;
   }
-  const fittedSources = morphRender?.fittedSources ?? preparedEquipmentSources(assembly, geometryMorph);
+  const fittedSources = preparedEquipmentSources(assembly, geometryMorph);
   for (const p of pieces) {
     if (deferSkin?.has(p)) continue;
     // Collision and tight framing still read the positions of every piece.
@@ -2598,10 +2568,10 @@ export function poseAssembly(assembly, { tracks = null, sampleTrack = null,
   // The rig-space transform of every node, kept so rule 54 can read the
   // camera node's translation without re-posing the skeleton.
   assembly.mats = mats;
-  if (morphed && !fittedSources && assembly.legWear?.length) {
+  if (morphed && assembly.legWear?.length) {
     const options = { poseOnly: true };
     fitThighPlates(assembly, assembly.legWear, options);
-    tuckTrouserCuffs(assembly, assembly.legWear, options);
+    tuckTrouserCuffs(assembly, assembly.preparedEquipmentFit?.otherLegWear ?? assembly.legWear, options);
   }
   assembly.time = time;
   // AUDIT MW-CLOAK: what the assembly's owner places after every piece is posed - the stowed gear that goes with the
@@ -3134,6 +3104,11 @@ export function betterBodiesSectionKey(shapeName) {
     ? 'hand'
     : regions[regionName];
   return side && region ? region + ':' + side : null;
+}
+
+function visibleBetterBodiesSection(batch, part) {
+  if (Array.isArray(part.showSlots) && !betterBodiesSectionVisible(batch.name, part.showSlots)) return null;
+  return visibleBodyLegBatch(batch, betterBodiesSectionKey(batch.name), part.hideSlots ?? []);
 }
 
 /** Apply the project's checked-in UV corrections to matching flattened NIF sections.

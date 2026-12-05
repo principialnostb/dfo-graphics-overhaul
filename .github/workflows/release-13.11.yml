@@ -1,9 +1,10 @@
 name: 13.11 test client
 
 on:
+  workflow_dispatch:
   push:
     branches: [13.11-build, codex/1311-launcher-preview]
-    paths-ignore: ['test-channel/13.11-invites.json']
+    paths-ignore: ['test-channel/13.11-invites.json', 'test-channel/13.11-releases.json']
 
 permissions:
   contents: write
@@ -62,7 +63,12 @@ jobs:
           $source = git rev-parse "refs/tags/$tag^{}"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "source=$source" >> $env:GITHUB_OUTPUT
-          $patch = ([version] $tag.Substring(10)).Build + 1
+          # Reserve numbers from surviving tags, including withdrawn releases.
+          $latestTagPatch = git tag --list 'dfo-1311-v13.11.*' |
+            Where-Object { $_ -match '^dfo-1311-v13\.11\.[1-9]\d*$' } |
+            ForEach-Object { ([version] $_.Substring(10)).Build } |
+            Measure-Object -Maximum
+          $patch = [math]::Max(([version] $tag.Substring(10)).Build, [int]$latestTagPatch.Maximum) + 1
           "version=13.11.$patch" >> $env:GITHUB_OUTPUT
           gh release download $tag --repo $env:RELEASE_REPO --pattern DFO-Online-game.json.gz --dir previous-13.11
       - name: Check and stage the test client
@@ -124,10 +130,21 @@ jobs:
           $setupTag = '${{ steps.setup.outputs.setup_tag }}'
           if (Test-Path "$env:DFO_TEST_OUTPUT/assets/DFO-13.11-Setup.exe") { $setupTag = $tag }
           $setupUrl = "https://github.com/$env:RELEASE_REPO/releases/download/$setupTag/DFO-Test-Build-Setup.exe"
-          $notes = "Test build from $env:GITHUB_SHA`n`n[Download setup]($setupUrl)`n`n<!-- setup-tag: $setupTag -->"
-          gh release create $tag --repo $env:RELEASE_REPO --target $env:GITHUB_SHA --latest=false --draft --title "DFO Test Build $env:VERSION" --notes $notes
+          $title = "DFO Test Build $env:VERSION"
+          $description = "Test build from $env:GITHUB_SHA"
+          $subject = git log -1 --format=%s
+          $displayVersion = $env:VERSION -replace '^13\.11\.', '11.13.'
+          if ($subject.StartsWith("$env:VERSION - ") -or $subject.StartsWith("$displayVersion - ")) {
+            $title = $subject
+            $body = ((git log -1 --format=%b) -join "`n").Trim()
+            if ($body) { $description = $body }
+          }
+          $notes = "$description`n`n<details>`n<summary>Download setup</summary>`n`n[Download setup]($setupUrl)`n`n<!-- setup-tag: $setupTag -->`n</details>"
+          gh release create $tag --repo $env:RELEASE_REPO --target $env:GITHUB_SHA --latest=false --draft --title $title --notes $notes
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $files = (Get-ChildItem -LiteralPath "$env:DFO_TEST_OUTPUT/assets" -File).FullName
           gh release upload $tag --repo $env:RELEASE_REPO @files
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           gh release edit $tag --repo $env:RELEASE_REPO --draft=false --latest=false
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tools/publishTestChannel.mjs

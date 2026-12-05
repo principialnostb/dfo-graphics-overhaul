@@ -607,7 +607,7 @@ test('BLOOD1a: the collider is a GETTER, and the mark survives the world being s
   }
 });
 
-test('BLOOD1a/BLOOD2b: the mark wears the PORT’S OWN ART, made at boot - and the port still ships no blood picture', () => {
+test('Blood marks use the shared DFO atlas and keep the splash frame for gibs', () => {
   const src = readFileSync(new URL('../../src/scenes/hitEffects.js', import.meta.url), 'utf8');
   // BLOOD1a wore the splash's settled frame. BLOOD2b makes an atlas at
   // boot (bloodArt.js) - the mark takes NOTHING from the splash now but
@@ -618,14 +618,13 @@ test('BLOOD1a/BLOOD2b: the mark wears the PORT’S OWN ART, made at boot - and t
   assert.match(mk, /function useArt\(archive, record\) \{/, 'the frame count is no longer the mark’s business');
   assert.match(mk, /_gibArt = \{ archive, record \};/, 'the chunks still take the splash’s record');
   assert.doesNotMatch(mk, /_texKey/, 'no splash frame key remains');
-  // the atlas: uploaded ONCE through the renderer's own cache, by one
-  // key every host spells the same, LINEAR so a splat's edge is soft
-  assert.match(mk, /_atlasTex = renderer\.uploadTexture\(BLOOD_ATLAS_ARCHIVE, BLOOD_ATLAS_RECORD, pixelBloodAtlas\(\), \{ clamp: true \}\) \?\? null;/);   // BLOOD AUDIT 4: built when first worn
+  assert.match(mk, /surfaceTexture = renderer\.uploadTexture\(BLOOD_ATLAS_ARCHIVE, 'surface-material', sheet, \{ clamp: true \}\);/);
+  assert.match(mk, /_batch\.bloodSurface = !!surfaceTexture;/);
+  assert.match(mk, /_atlasTex = renderer\.uploadTexture\(BLOOD_ATLAS_ARCHIVE, BLOOD_ATLAS_RECORD, pixelBloodAtlas\(\), \{ clamp: true \}\) \?\? null;/);
   assert.match(mk, /const markTexture = texture \?\? \(\(\) => _atlasTex\);/);
-  // the port ships NO blood picture: the only archive named is the
-  // classic one the splash already reads out of the player's ARENA2
+  // The splash still reads the classic archive from the player's ARENA2.
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  assert.ok(!/public\/art|\.png|BloodPool|Gibs|Corpseplosion/i.test(code), 'no art asset, ours or anybody else’s');
+  assert.ok(!/public\/art|\.png|BloodPool|Gibs|Corpseplosion/i.test(code), 'the splash host does not load surface art');
 });
 
 test('BLOOD1a by source: FOUR HOSTS, one spelling - the switch bag, the draw under the billboards, the shift on the call they already make', () => {
@@ -667,18 +666,21 @@ test('BLOOD1a by source: FOUR HOSTS, one spelling - the switch bag, the draw und
   // world-hosted dungeon drew it twice a frame and the standalone host
   // drew it only while a foe, a drop or a spell was alive.
   assert.equal((read('src/scenes/dungeonContext.js').match(/loodMarks\.draw\(/g) ?? []).length, 0, 'the context draws its own ring nowhere - the hosts own the pass');
+  const campDraw = read('src/scenes/campfireVisual.js').split('export function drawCampScene(')[1].split('\n}')[0];
+  assert.ok(campDraw.includes('renderer.drawBillboards(batches, right, up)'), 'the common dungeon pass draws its supplied flats on the supplied basis');
   for (const [host, line, bb] of [
-    ['src/scenes/worldModes.js', 'dungeonCtx.bloodMarks?.draw?.(camRight, UP_Y);', 'renderer.drawBillboards([...dungeonCtx.billboardBatches'],
-    ['src/scenes/dungeon.js', 'ctx.bloodMarks?.draw?.(camRight, UP_Y);', 'renderer.drawBillboards([...ctx.billboardBatches'],
+    ['src/scenes/worldModes.js', 'dungeonCtx.bloodMarks?.draw?.(camRight, UP_Y);', 'drawCampScene(renderer, dungeonCtx, [...dungeonCtx.billboardBatches'],
+    ['src/scenes/dungeon.js', 'ctx.bloodMarks?.draw?.(camRight, UP_Y);', 'drawCampScene(renderer, ctx, [...ctx.billboardBatches'],
   ]) {
     const h = read(host);
     assert.equal(h.split(line).length - 1, 1, `${host}: draws the context’s ring exactly once`);
     const d = h.indexOf(line);
-    assert.ok(d < h.indexOf(bb) && h.indexOf(bb) - d < 400, `${host}: beside and before the level’s flats`);
+    const flats = h.indexOf(bb, d);
+    assert.ok(flats > d && h.slice(d, flats).replace(/\/\/[^\n]*/g, '').length < 400, `${host}: beside and before the level’s flats`);
     // ...at the SAME depth as the flats' own draw beside it: not behind
     // a gate of its own (drawFoes' was `if (_mobileBatches.length || ...)`)
     const indentOf = (at) => h.slice(h.lastIndexOf('\n', at) + 1, at);
-    assert.equal(indentOf(d), indentOf(h.indexOf(bb)), `${host}: at the flats’ own depth - unconditional, not behind a gate`);
+    assert.equal(indentOf(d), indentOf(flats), `${host}: at the flats’ own depth - unconditional, not behind a gate`);
     assert.ok(!/^\s*if \(/.test(h.slice(h.lastIndexOf('\n', d) + 1, d + line.length)), `${host}: no gate on the line`);
   }
 
@@ -1958,7 +1960,7 @@ test('MAC-BUG W4: a MARK takes the same light a CHUNK takes - the two passes of 
   const r = readFileSync(new URL('../../src/render/renderer.js', import.meta.url), 'utf8');
 
   const decalFs = r.slice(r.indexOf('const DECAL_FS = `'), r.indexOf('`;', r.indexOf('const DECAL_FS = `')));   // MAC-BUG W6: the classic one, a module const now
-  const meshFs = r.slice(r.indexOf('const CHAR_FS = `'), r.indexOf('`;', r.indexOf('const CHAR_FS = `')));   // BLOOD AUDIT 4: the SURFACE's shader, which is what a mark lies on
+  const meshFs = r.slice(r.indexOf('const FS = `'), r.indexOf('`;', r.indexOf('const FS = `')));   // BLOOD AUDIT 4: the SURFACE's shader, which is what a mark lies on
 
   // BLOOD AUDIT 4: THE POINT-LIGHT TERM, character for character with
   // THE MESH'S - W4 had the flats' attenuation-only loop here ("a decal
@@ -2070,7 +2072,7 @@ test('MAC-BUG W6 by source: the decal has a LANE TWIN, the flat’s model on the
   assert.match(EL_DECAL_FS, /vec3 sunLit = uDecalSun \* \(ndl \* sunVis\);/);
   assert.match(EL_DECAL_FS, /uniform vec3 uLightDir;/);
   assert.match(EL_DECAL_FS, /float ndl = max\(dot\(n, uLightDir\), 0\.0\);/, 'the sun by N.L - the lane’s mesh line');
-  assert.match(EL_BB_FS, /vec3 lit = albedo \* \(uTint \+ sunLit \+ elPointFlat\(vBBWorld, base, vBBSunVis\) \+ elIndirectFlat\(vBBWorld\)\) \+ emission;/, '(the flat’s own line)');
+  assert.match(EL_BB_FS, /vec3 lit = albedo \* \(uTint \+ sunLit \+ treeLightColor\(elPointFlat\(vBBWorld, base, vBBSunVis\) \+ elIndirectFlat\(vBBWorld\) \* treeLightFacing\(uIndirect\.xyz - vBBWorld\)\)\) \+ emission;/, '(the flat’s own line)');
   assert.equal((EL_DECAL_FS.slice(EL_DECAL_FS.lastIndexOf('void main()')).match(/sunShadowAt\(/g) || []).length, 1, 'the sun map is read once per fragment');
   assert.match(EL_DECAL_FS, /outColor = vec4\(elFinish\(lit, vWorld\), t\.a \* vColor\.a\);/, 'exposure, tonemap, fog in linear, in-scatter, ENCODE - the lane’s finish, with the mark’s own alpha');
   assert.match(EL_DECAL_FS, new RegExp(`uniform vec4 uPointLights\\[${EL_MAX_LIGHTS}\\];`), 'the lane’s forty-eight');
@@ -2156,7 +2158,9 @@ test('BLOOD1 AUDIT 3: the dungeon’s hand-off splash pool is cleared ABOVE the 
   const d = src.indexOf('    destroy() {');
   const body = src.slice(d, src.indexOf('\n    },\n', d));
   const clear = body.indexOf('      hitEffects.clear();');
-  const loop = body.indexOf('      for (const b of billboardBatches) renderer.destroyBatch(b);');
+  const loop = body.indexOf('      for (const b of closeDungeonPropPreviews(billboardBatches)) renderer.destroyBatch(b);');
+  const preview = readFileSync(new URL('../../src/scenes/dungeonPropPreviews.js', import.meta.url), 'utf8');
+  assert.match(preview.split('export function closeDungeonPropPreviews(batches) {')[1].split('\n}')[0], /return batches;/, 'cleanup returns the same list to the destroy loop');
   assert.ok(clear > 0 && loop > 0 && clear < loop, 'the splash pool is cleared before the hand-off list is freed');
   assert.ok(body.indexOf('bloodMarks.dispose();') < clear, 'and the ring, its own, is ended by its own name first');
 
@@ -2364,7 +2368,8 @@ test('BLOOD1 AUDIT 3: a mark on streamed terrain lies on the DRAWN ground, and t
   const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
   const world = hostText('src/scenes/world.js');
   assert.match(world, /const collider = new Collider\(heightAt, surfaceAt\);/, 'the world host hands both');
-  assert.match(world, /return surfaceHeightAt\(p\.samples, lx, lz, p\._stride \?\? 1\) \+ t\[1\];/, 'the drawn ground is the grass placer’s own sampler, on the pixel the point is in');
+  assert.ok(world.includes('const { entry: p, lx, lz, baseY } = at;'), 'the scene samples the terrain cell containing the point');
+  assert.ok(world.includes('return (p._bed?.pondFloor?.(lx, lz) ?? surfaceHeightAt(p.samples, lx, lz, p._stride ?? 1)) + baseY;'), 'the drawn pond bed or terrain triangle supplies the placed height in that cell');
   // the ray walk: one translation array a bucket, and no boxed origin
   // (HOST-SPLIT 2: the buckets are laid by the pixel build, src/scenes/pixelBuild.js, which reads the state live - host.state)
   assert.equal((world.match(/\(\(o\) => \(\) => host\.state\.pixelTranslation\(px, py, o\)\)\(\[0, 0, 0\]\)/g) ?? []).length, 10, 'every bucket translation reuses its own array');   // PIN MOVED (NOTICE-PANEL): ten - Gothway Garden's boards went with every town's. PIN MOVED (GHOSTFENCE): the eleventh the Ghostfence's pylons, curtain and gate (scenes/ghostfenceBuild.js); PIN MOVED (ROAD-LOOK): the tenth is a pixel's bridges, solid in its bucket   // PIN MOVED (URBANIZER U3): the ninth is a town past the Bay's fabric, solid in its pixel's bucket   // FIELD BUGS 2026-10-13e HILL-SEAT (PIN MOVED): the eighth is a block's hill pads, solid in the pixel's bucket   // GOTHWAY-BOARDS: the seventh is a Gothway Garden board's mesh (one a board), the patch's own   // TACT1: the sixth is the pixel's cover, in the pixel's own frame   // WOD2: the fourth is World of Daggerfall's models, whose sites open the pixel's bucket (a location's pixel never has one); WOD4: the fifth is the camp at Privateer's Hold's
@@ -2712,7 +2717,7 @@ test('BLOOD2b: a mark wears a cell of its KIND, is born a fresh red of its own, 
   fx.showBloodSplash(0, [0, 1, 0], null, { damage: 80, maxHealth: 40, fromPlayer: true, heavy: false, throw: [0.001, 0] });
   const ds = marks._pool().decals();
   assert.equal(ds.length, 24, 'the top rung, every drop landed somewhere');
-  assert.deepEqual(uploads, [{ archive: BLOOD_ATLAS_ARCHIVE, record: BLOOD_ATLAS_RECORD, w: ATLAS_SIZE / 4, opts: { clamp: true } }], 'the atlas, uploaded ONCE with the first mark, point sampled');
+  assert.deepEqual(uploads, [{ archive: BLOOD_ATLAS_ARCHIVE, record: BLOOD_ATLAS_RECORD, w: ATLAS_CELLS * 32, opts: { clamp: true } }], 'the fallback atlas uploads once with nearest sampling');
   const pool = ds.find((d) => d.pos[0] === 0 && d.pos[2] === 0 && d.normal[1] > 0);
   assert.equal(pool.uv.kind, 'pool', 'the pool wears a pool');
   assert.ok(ds.some((d) => d.stretch > 1.5 && d.uv.kind === 'streak'), 'a drop that flew wears a streak');
@@ -3618,7 +3623,7 @@ test('BLOOD2f: the wet float rides the slot - one fresh, falling as the square w
   assert.ok(print && print.wet === 1);
 });
 
-test('BLOOD2f: the lane glints a wet mark - the lamp and the sun seen in it at the wet gloss, scaled by the wetness, nothing when dry; the classic set does not know the float', () => {
+test('BLOOD2f: enhanced lighting adds wet highlights and classic lighting uses wetness for the surface tint', () => {
   assert.ok(EL_WET_GLOSS > F_SPEC_GLOSS * 2 && EL_WET_STRENGTH > F_SPEC_STRENGTH * 4, 'far tighter and far brighter than stone');
   assert.equal(EL_WET_GLOSS, 64); assert.equal(EL_WET_STRENGTH, 0.55);   // BLOOD3: Schlick took the head-on case to 4%, so what is left is the grazing band
   // the attribute, the varying
@@ -3629,7 +3634,8 @@ test('BLOOD2f: the lane glints a wet mark - the lamp and the sun seen in it at t
   assert.match(r, /gl\.vertexAttribPointer\(3, 1, gl\.FLOAT, false, DECAL_STRIDE, 36\);/, 'the tenth float, after the colour');
   assert.match(r, /gl\.vertexAttribPointer\(2, 4, gl\.FLOAT, false, DECAL_STRIDE, 20\);\s*\n\s*gl\.enableVertexAttribArray\(3\);/);
   const classicFs = r.slice(r.indexOf('const DECAL_FS = `'), r.indexOf('`;', r.indexOf('const DECAL_FS = `')));
-  assert.doesNotMatch(classicFs, /vWet/, 'the classic set has no specular at all - the float means nothing to it');
+  assert.match(classicFs, /surfaceBloodColour\(t\.rgb, vWet, vColor\.rgb\)/);
+  assert.doesNotMatch(classicFs, /sunGlint|wetFresnel/, 'classic lighting has no specular response');
   // the lane's term
   assert.match(F_DECAL_FS, /in float vWet;/);
   assert.match(F_DECAL_FS, /lit \+= glint \+ sunGlint;/, 'added AFTER the albedo multiply - a highlight is the light’s colour');
@@ -3637,13 +3643,16 @@ test('BLOOD2f: the lane glints a wet mark - the lamp and the sun seen in it at t
   // gloss, the ONE sun visibility, skipped entirely when dry - and takes
   // its Fresnel at ITS OWN half-vector, not at a view angle hoisted out
   // in front of every light.
-  assert.match(F_DECAL_FS, /vec3 sunGlint = vec3\(0\.0\);\s*\n\s*if \(sheen > 0\.0\) \{\s*\n\s*vec3 V = normalize\(uCamPos - vWorld\);\s*\n\s*vec3 H = normalize\(uLightDir \+ V\);\s*\n\s*sunGlint = uDecalSun \* \(pow\(max\(dot\(n, H\), 0\.0\), 64\.0\) \* 0\.55 \* sheen \* wetFresnel\(dot\(V, H\)\) \* sunVis\);/, 'the sun glint: Blinn-Phong at the wet gloss, Schlick at its own half-vector, on the ONE sun visibility (BLOOD AUDIT 5)');
+  assert.match(F_DECAL_FS, /elWetPow = mix\(150\.0, 22\.0, material\.g \* material\.g\);/, 'surface roughness changes the wet highlight');
+  assert.match(F_DECAL_FS, /vec3 sunGlint = vec3\(0\.0\);\s*\n\s*if \(sheen > 0\.0\) \{\s*\n\s*vec3 V = normalize\(uCamPos - vWorld\);\s*\n\s*vec3 H = normalize\(uLightDir \+ V\);\s*\n\s*sunGlint = uDecalSun \* \(pow\(max\(dot\(n, H\), 0\.0\), elWetPow\) \* 0\.55 \* sheen \* wetFresnel\(dot\(V, H\)\) \* sunVis\);/, 'the sun glint uses the material gloss, its own half-vector and the shared sun visibility');
   // BLOOD AUDIT 5: ONE lantern loop for the diffuse and the glint - the
   // same shadow answer for both (a mark in a contact shadow is
   // glint-shadowed too), the pow skipped where the mark is dry
-  const loop = F_DECAL_FS.slice(F_DECAL_FS.indexOf('vec3 elPointLitWet(vec3 wp, vec3 n, float wet, out vec3 glint) {'), F_DECAL_FS.indexOf('\n}', F_DECAL_FS.indexOf('vec3 elPointLitWet(vec3 wp, vec3 n, float wet, out vec3 glint) {')));
+  const start = F_DECAL_FS.indexOf('vec3 elPointLitWetSided(');
+  assert.ok(start >= 0);
+  const loop = F_DECAL_FS.slice(start, F_DECAL_FS.indexOf('\n}', start));
   assert.ok(loop.length > 0, 'the lantern loop takes the wetness and answers the glint beside the diffuse');
-  assert.match(loop, /float att = sh \* elAttenuation\(d, uPointLights\[i\]\.w\);\s*\n\s*acc \+= att \* \(max\(dot\(n, Ln\), 0\.0\) \+ spec\) \* uPointColors\[i\];/, 'the diffuse as it was');
+  assert.match(loop, /float att = sh \* elAttenuation\(d, uPointLights\[i\]\.w\);\s*\n\s*acc \+= att \* \(mix\(max\(facing, 0\.0\), 0\.24 \+ 0\.76 \* abs\(facing\), twoSided\) \+ spec \* \(1\.0 - twoSided\)\) \* uPointColors\[i\];/, 'the diffuse as it was');
   assert.match(loop, /if \(wet > 0\.0\) \{\s*\n\s*float g = pow\(max\(dot\(n, H\), 0\.0\), elWetPow\);[\s\S]*?\n\s*if \(g > 0\.0\) glint \+= att \* g \* wetFresnel\(dot\(V, H\)\) \* uPointColors\[i\];/, 'the glint on the SAME att - the same shadow, the same falloff - at the wet gloss, ITS colour, no pow when dry, and (AUDIT BLOOD3 F5) Schlick at ITS OWN half-vector');   // puddle stretch between the pow and the glint; elWetPow is the lobe
   assert.match(loop, new RegExp(`glint \\*= ${EL_WET_STRENGTH} \\* wet;`), 'scaled by the wetness');
   assert.match(F_DECAL_FS, /vec3 elPointLit\(vec3 wp, vec3 n\) \{ vec3 g; return elPointLitWet\(wp, n, 0\.0, g\); \}/, 'the mesh’s call is the dry case of the one loop');

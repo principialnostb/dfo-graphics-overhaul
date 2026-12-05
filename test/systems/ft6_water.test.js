@@ -34,7 +34,7 @@ test('FT6: the switch - the enhanced skin, the pref, and ?water=off as the kill 
     setPref('enhancedWater', false);
     assert.equal(waterSwitchOn(''), false, 'the pref is the switch');
     setPref('enhancedWater', true); setUiSkin('classic');
-    assert.equal(waterSwitchOn(''), true, 'the landscape setting applies on the Classic interface');
+    assert.equal(waterSwitchOn(''), false, 'the classic skin draws DFU\'s flat tile whatever the pref says');
   } finally { setUiSkin(skin); setPref('enhancedWater', pref); }
 });
 

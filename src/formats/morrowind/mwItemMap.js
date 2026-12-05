@@ -1,71 +1,23 @@
 import { itemOwnStyleFields } from '../../systems/item/itemAppearanceKey.js';
-// ═══════════════════════════════════════════════════════════════════
-// THE ITEM MAP — every Daggerfall equippable against Morrowind's
-// records, in ONE table with three guarantees (Mac's brief,
-// 2026-08-30):
-//
-//   1. ONE HOME. Every consumer - the hand attach that exists, the
-//      worn body when its slice lands, ground drops later - resolves
-//      a DF item through here and nowhere else. The weapon half
-//      already lives in mwFirstPerson (DF_TO_MW_WEAPON /
-//      DF_TO_MW_MATERIAL / pickWeaponRecord, MW-D9's declared
-//      divergence); this module is the door in front of both halves
-//      and the armor half's home.
-//
-//   2. TOTAL, AND HONEST. itemMapCoverage() enumerates every weapon
-//      template x weapon material and every armor template x armor
-//      material and answers a ROW for each - and a row is allowed to
-//      say "keep the classic sprite", but it must SAY it (the
-//      anti-lie law), never fall through silently. The pin walks the
-//      whole space.
-//
-//   3. NEVER TRAPS. Resolution is against the PLAYER'S records at
-//      runtime by search token, exactly as pickWeaponRecord does -
-//      this repo cannot know what ids a modded Morrowind carries. A
-//      row that resolves to nothing costs that item its MW model and
-//      it draws the classic sprite, with the miss NAMED in the
-//      report (mwItemReport, on the mw-inspect page).
-//
-// ── THE ROWS THAT ARE JUDGEMENT, not translation ─────────────────
-// DF's armor materials are not MW's, and the misses are recorded
-// here rather than smoothed:
-//   - SILVER. Morrowind has no silver armor at all. Steel is the
-//     nearest metal that exists; nothing here is right.
-//   - LEATHER -> netch leather, MW's own light-leather line. Its
-//     hands are BRACERS, not gauntlets, so the gauntlet row tries
-//     both tokens in order.
-//   - CHAIN -> imperial chain, which exists ONLY as cuirass and
-//     greaves on retail. ~~Every other chain piece will report a miss
-//     and keep its sprite~~ - BARE-BOOTS (FIELD BUGS 2026-10-15c, "No
-//     boots model on legendary boots"): the Morrowind figure has no
-//     sprite to keep, so a miss stood bare skin - chain boots, gauntlets
-//     and pauldrons drew bare feet, hands and shoulders. What imperial
-//     chain lacks is iron now (the chain's second token), as the NPCs'
-//     wardrobe already dresses a chain piece Morrowind cannot draw
-//     (characters/wardrobe.js CHAIN_PIECES). And the chain walks by
-//     PIECE: a material whose first token has records but not this
-//     piece tries the next (Adamantium's Tribunal set, then ebony).
-//   - MITHRIL/ELVEN -> glass, ADAMANTIUM -> ebony, DWARVEN ->
-//     'dwemer' (the armor ids' own spelling; the WEAPON ids spell it
-//     'dwarven', which is exactly why armor gets its own material
-//     table instead of reusing the weapon one).
-// ═══════════════════════════════════════════════════════════════════
+// Map Daggerfall equipment templates and materials to Morrowind records. Weapons and armour use different
+// material tables.
 
 import { WEAPONS, WEAPON_MATERIALS } from '../../characters/weapons.js';
-import { OWN_MW_MODELS } from '../../characters/ownModels/ownWeaponModels.js'; // FIELD-GUN-MW2: the weapons Morrowind does not have
-import { OWN_MW_ARMOR, ownArmorModelFor, ownArmorParts } from '../../characters/ownModels/ownArmorModels.js'; // MW-BRIG1: the armour Morrowind does not have; MW-STEEL1: and its styles
+import { OWN_MW_MODELS } from '../../characters/ownModels/ownWeaponModels.js'; // The weapons Morrowind does not have
+import { OWN_MW_ARMOR, ownArmorModelFor, ownArmorParts } from '../../characters/ownModels/ownArmorModels.js'; // The armour Morrowind does not have; MW-STEEL1: and its styles
 import {
   CLOAK_NAMES,
   CLOAK_PAINTINGS,
   cloakModel,
   ownCloakFor,
   ownOutfitFor,
-} from '../../characters/ownModels/ownClothingModels.js'; // MW-CLOAK1: and the clothing; MW-FOLK1: and the townsfolk's outfits
-import { t } from '../../systems/textManager.js'; // L10N4: MW-FOLK1's notes in the player's language
-import { ARMOR_MATERIAL, isShieldTemplate } from '../../systems/armorMaterials.js';
+} from '../../characters/ownModels/ownClothingModels.js'; // And the clothing; MW-FOLK1: and the townsfolk's outfits
+import { t } from '../../systems/textManager.js'; // MW-FOLK1's notes in the player's language
+import { ARMOR_MATERIAL } from '../../systems/armorMaterials.js';
 import { ARMOR_ENUM } from '../../combat/enemyEquipment.js';
 import { selectedShieldLook } from '../../characters/ownModels/shieldLooks.js';
 import { applyAppearanceSet, isBarbarianSetRecord, setArmorFor } from '../../characters/ownModels/barbarianSet.js';
+import { wolfArmorPalette, wolfArmorModel } from '../../characters/ownModels/wolfArmorPalette.js';
 import templates from '../../characters/itemTemplates.json' with { type: 'json' };
 
 /** ARMOR_ENUM.Helm, held as its own name because the composer's
@@ -148,7 +100,7 @@ export const DF_CLOTHING_ROWS = Object.freeze({
   'Plain Robes': { type: MW_CLOTHING_TYPE.Robe, reserve: 'robe' },
   'Priest Robes': { type: MW_CLOTHING_TYPE.Robe, reserve: 'robe' },
   'Priestess Robes': { type: MW_CLOTHING_TYPE.Robe, reserve: 'robe' },
-  // MW-CLOAK1: a cloak is WORN as the port's own (ownClothingModels.js, composeWornArmor) - the robe row is the item's
+  // A cloak is WORN as the port's own (ownClothingModels.js, composeWornArmor) - the robe row is the item's
   // icon's record now, nothing on the body
   'Casual Cloak': { type: MW_CLOTHING_TYPE.Robe, reserve: 'robe' },
   'Formal Cloak': { type: MW_CLOTHING_TYPE.Robe, reserve: 'robe' },
@@ -167,9 +119,9 @@ export const RESERVES = Object.freeze({
   robe: [4, 5, 21, 22, 13, 14, 19, 20, 11, 12, 3],
   skirt: [4, 21, 22],
 });
-import { DF_TO_MW_WEAPON, DF_TO_MW_MATERIAL, ARM_PARTS, MOD_WEAPON_TO_MW } from './mwFirstPerson.js'; // WEREWOLF1: ARM_PARTS, addPartGroup's first-person fallback parts; MW-ASSIGN: a mod's weapons
+import { DF_TO_MW_WEAPON, DF_TO_MW_MATERIAL, ARM_PARTS, MOD_WEAPON_TO_MW } from './mwFirstPerson.js'; // ARM_PARTS, addPartGroup's first-person fallback parts; MW-ASSIGN: a mod's weapons
 import { drawnPiece } from '../../net/appearanceLaw.js'; // APPEARANCES: a worn piece's look
-import { modelDyeForItem, modelLookFor } from '../../systems/modelLookSource.js'; // MODEL-LOOKS: the player's own 3D look of a piece (a leaf)
+import { modelDyeForItem, modelLookFor } from '../../systems/modelLookSource.js';
 
 /** DF armor material -> the token MW armor record ids carry. */
 // MW-D37: colour truth (see DF_MATERIAL_RGB): Elven is silver-white in
@@ -180,7 +132,7 @@ import { modelDyeForItem, modelLookFor } from '../../systems/modelLookSource.js'
 export const DF_TO_MW_ARMOR_MATERIAL = Object.freeze({
   Leather: ['netch'],
   Chain: ['chain', 'iron'],
-  Chain2: ['chain', 'iron'], // BARE-BOOTS: what imperial chain lacks, iron
+  Chain2: ['chain', 'iron'], // What imperial chain lacks, iron
   Iron: ['iron'],
   Steel: ['steel'],
   Silver: ['steel'],
@@ -279,16 +231,16 @@ export const DECLARED_SPRITE_WEAPONS = Object.freeze({
 
 const matName = (table, v) => Object.entries(table).find(([, x]) => x === v)?.[0] ?? null;
 
-/** MW-STEEL1: every mesh an own model can wear, every style's, in its table's order. */
+/** Every mesh an own model can wear, every style's, in its table's order. */
 const ownModelsOf = (own) => [...new Set([own.parts, ...Object.values(own.styles ?? {})].flat().map((p) => p.model))];
 
-/** MWNPC17: a CLOT record's rung on Morrowind's own clothing ladder, by its id's prefix (common_, expensive_,
+/** A CLOT record's rung on Morrowind's own clothing ladder, by its id's prefix (common_, expensive_,
  *  extravagant_, exquisite_ - characters/wardrobe.js CLOTHING_TIERS), or -1 for an id that names none (a mod's own). */
 export function clothingTierOf(id) {
   const m = /^(common|expensive|extravagant|exquisite)_/i.exec(String(id ?? ''));
   return m ? ['common', 'expensive', 'extravagant', 'exquisite'].indexOf(m[1].toLowerCase()) : -1;
 }
-/** MWNPC17: how many of a dye's nearest garments a person's `pick` chooses among - near enough that a red shirt is
+/** How many of a dye's nearest garments a person's `pick` chooses among - near enough that a red shirt is
  *  still red, wide enough that two red shirts are two shirts. */
 export const CLOTH_PICK_NEAREST = 3;
 /** AUDIT MWNPC16-18 C F2: and only those whose colour is within this of the nearest's - its distance times
@@ -537,11 +489,7 @@ export function mwArmorRecords(armorRecords, templateIndex, material, looks = nu
   const row = armorRowOf(templateIndex); // MW-ASSIGN: a mod's piece by the classic row of its shape
   if (!row) return { records: [], row: null, note: `template ${templateIndex} is not an armor row` };
   const mName = matName(ARMOR_MATERIAL, material);
-  // The retail archive has an Orcish tower shield and a Dwemer round shield.
-  // Borrow the matching shield class when that material lacks the requested class.
-  let chain = DF_TO_MW_ARMOR_MATERIAL[mName] ?? null;
-  if (isShieldTemplate(templateIndex) && material === ARMOR_MATERIAL.Orcish) chain = ['orcish', 'ebony'];
-  if (templateIndex === ARMOR_ENUM.Tower_Shield && material === ARMOR_MATERIAL.Dwarven) chain = ['dwemer', 'steel'];
+  const chain = DF_TO_MW_ARMOR_MATERIAL[mName] ?? null;
   if (!chain) return { records: [], row, note: `no MW material for ${mName ?? material}` };
   // the chain in order: the first material token any candidate carries
   const byToken = (tok) =>
@@ -981,6 +929,7 @@ export function composeWornArmor({
   beastWear = BEAST_WEAR_WORN,
 }) {
   // MW-STEEL1: helmStyle, the Steel Helm switch (undefined: the default style); MW-IRON1: looks, every other own piece's by its id
+  const palette = wolfArmorPalette(pieces, cloakLooks);
   const notes = [];
   const wear = beast ? beastWear : null; // BEAST-BOOTS
   const bodyById = new Map((bodyPool ?? []).map((b) => [String(b.id || '').toLowerCase(), b]));
@@ -1084,8 +1033,8 @@ export function composeWornArmor({
       for (const part of RESERVES[piece.reserve] ?? []) claim(part, prio, null);
       continue;
     }
-    const barbarian = setArmorFor(piece);
-    if (piece.kind === 'clothing' && !barbarian) {
+    const setArmor = setArmorFor(piece);
+    if (piece.kind === 'clothing' && !setArmor) {
       const name = piece.name ?? CLOTHING_NAME[piece.templateIndex];
       // MW-CLOAK1: A CLOAK IS THE PORT'S OWN (characters/ownModels/ownClothingModels.js) - one skinned mesh hung down the back,
       // claiming NO slot and reserving none: the armour and the clothes under it stay drawn. Daggerfall wears two
@@ -1170,7 +1119,7 @@ export function composeWornArmor({
           }
         }
         const owner = slots[part].add;
-        if (garment?.wholeTrousers && armorRowOf(owner?.piece?.templateIndex) === DF_ARMOR_ROWS[ARMOR_ENUM.Greaves]) {
+        if (garment?.wholeTrousers && owner?.piece?.templateIndex === ARMOR_ENUM.Greaves) {
           // A greave's hip panel cannot stand in for the legs of a one-piece garment.
           trouserUnderlay ??= garment;
         } else claim(part, priority, garment);
@@ -1180,19 +1129,16 @@ export function composeWornArmor({
       continue;
     }
     const prio = piece.kind === 'clothing' ? 2 : 3;
-    const armorRow = armorRowOf(piece.templateIndex);
-    const boots = armorRow === DF_ARMOR_ROWS[ARMOR_ENUM.Boots];
-    const greaves = armorRow === DF_ARMOR_ROWS[ARMOR_ENUM.Greaves];
     // BEAST-BOOTS: helmets hidden - any helm-shaped piece (a mod's helmet too), an own model's or a record's, before
     // either is resolved, so it hides no hair either
-    if (wear?.helm === 'hidden' && armorRow === DF_ARMOR_ROWS[HELM_TEMPLATE]) {
+    if (wear?.helm === 'hidden' && armorRowOf(piece.templateIndex) === DF_ARMOR_ROWS[HELM_TEMPLATE]) {
       notes.push(`armor ${piece.templateIndex}: ${beastNoHelm()}`);
       continue;
     }
     // MW-BRIG1: THE PORT'S OWN WORN MODEL stands where the ARMO and its
     // BODY records would (characters/ownModels/ownArmorModels.js) - claimed at an
     // armour's priority, part by part, as composeRefs claims a record's.
-    const own = barbarian ?? (piece.mwRecord ? null : ownArmorModelFor(piece)); // A chosen retail record takes precedence.
+    const own = setArmor ?? (piece.mwRecord ? null : ownArmorModelFor(piece)); // MODEL-LOOKS: a chosen Morrowind record stands over the port's own model
     if (own) {
       const ownParts = ownArmorParts(own, { helmStyle, looks, pieceStyle: piece.ownStyle }); // MW-STEEL1: the style the Steel Helm switch asks for
       // BEAST-BOOTS: an own part is a head part when it hangs on the head or covers it (the closed helm's `hides`)
@@ -1215,20 +1161,17 @@ export function composeWornArmor({
           slot: `${row.name} (${own.id})`,
           partName: row.name,
           bones: row.bones,
-          model: p.model,
+          model: wolfArmorModel(p.model, palette),
           recordId: own.id,
           piece,
           ...(p.showsSkin ? { showsSkin: true } : {}),
-          // These fitted shells share an authored bind with each other. Do not
-          // project their buckles, brow or overlapping hide independently.
-          ...(!barbarian && equipmentFit(row.name, p.fitMode ?? armorFitMode(piece, own.id),
+          // The set pieces already share a fitted bind pose.
+          ...(!setArmor && equipmentFit(row.name, p.fitMode ?? armorFitMode(piece, own.id),
             p.fitMode === 'rigid' ? ['upperleg'] : undefined)),
           ...(own.skinFrom ? { skinFrom: own.skinFrom, fitTo: own.fitTo ?? null } : {}),
-          // The barbarian breeches and boots share one authored fit. Keep
-          // both on the same morph path through the knee bend.
-          ...(!barbarian && boots ? { legWear: 'footwear' } : {}),
-          ...(greaves && row.name.endsWith(' upper leg') ? { legWear: 'thighPlate' } : {}),
         }; // MW-BRIG2: skinned from the body under it; MW-BRIG3: fitted onto the part it hides. MW-STEEL4: a model shipped skinned (the steel plate) carries neither - its mesh is bound as a retail part's is
+        if (piece.templateIndex === ARMOR_ENUM.Boots) add.legWear = 'footwear';
+        if (own.id === 'daggerfall_steel_greaves') add.legWear = 'thighPlate';
         claim(at, prio, add);
         if (p.showsSkin && row.shadows) covers.add(row.shadows); // MW-IRON1: open where its picture is - the skin under it stays drawn, but it is covered
         // MW-STEEL1: what the part covers beyond its own slot is OCCUPIED with no mesh (reserveIndividualPart), so its
@@ -1260,7 +1203,7 @@ export function composeWornArmor({
     }
     // AUDIT 30 F1: A HELMET HIDES THE HAIR - an engine rule, not a
     // part reference (npcanimation.cpp:615), prior to the refs.
-    if (armorRow === DF_ARMOR_ROWS[HELM_TEMPLATE]) hairHidden = Math.max(hairHidden, prio); // MW-ASSIGN: any helm-shaped piece (a mod's helmet)
+    if (armorRowOf(piece.templateIndex) === DF_ARMOR_ROWS[HELM_TEMPLATE]) hairHidden = Math.max(hairHidden, prio); // MW-ASSIGN: any helm-shaped piece (a mod's helmet)
     // IG3 (Mac: "shields when equipped do not appear"): a SHIELD is the
     // one worn piece whose ladder ends at the item's own GROUND MESH -
     // getShieldMesh (actoranimation.cpp:108-139) tries the PRT_Shield
@@ -1299,18 +1242,12 @@ export function composeWornArmor({
         const footOrLeg = /^(foot|ankle|knee|upperleg):/.test(ARMO_PART[part]?.shadows ?? '');
         // A meshless reservation can hide bare skin. It cannot replace cloth.
         if (!add && footOrLeg) {
-          // A slot reservation has no surface to bridge the articulated knee.
-          if (ARMO_PART[part].shadows.startsWith('knee:')) return;
-          // A one-piece boot can reserve the ankle while drawing the shaft
-          // from its foot mesh. Keep the shin if that boot could not bind.
-          const foot = boots && ARMO_PART[part].name.endsWith(' ankle')
-            ? ARMO_PART.findIndex(row => row.name === ARMO_PART[part].name.replace(' ankle', ' foot')) : -1;
-          deferredHides.push({ part, prio: priority, under: null, foot, owner: piece });
+          deferredHides.push({ part, prio: priority, under: null });
           return;
         }
-        const greaveHip = greaves && add?.partName === 'groin';
+        const greaveHip = piece.templateIndex === ARMOR_ENUM.Greaves && add?.partName === 'groin';
         if (add && (footOrLeg || greaveHip) && hasMesh && !hasMesh(`meshes/${add.model}`)) return;
-        const legWear = boots ? 'footwear'
+        const legWear = piece.templateIndex === ARMOR_ENUM.Boots ? 'footwear'
           : /^(daedric|dwemer)_greaves$/.test(armo.id) && /upper leg$/.test(add?.partName ?? '') ? 'thighPlate' : null;
         claim(part, priority, add && legWear ? { ...add, legWear } : add);
       };
@@ -1322,12 +1259,21 @@ export function composeWornArmor({
   // and a fitted armour panel keeps its slot under an overlapping cuff.
   for (const h of deferredHides) {
     const slot = slots[h.part];
-    if (h.foot >= 0 && slots[h.foot]?.add?.piece !== h.owner) continue;
     if (h.under && h.under !== outfitAdd && (!slots.some((owner) => owner.add === h.under)
       || (hasMesh && !hasMesh(`meshes/${h.under.model}`)))) continue;
     const coversClothing = slot?.add?.piece?.kind === 'clothing' && h.under && h.under !== outfitAdd;
     if (slot && (!slot.add || coversClothing)) claim(h.part, h.prio, null, h.under);
     else if (slot?.add?.showsSkin) slot.hiddenUnder = true; // MW-IRON5: a part that shows its skin still hides it when another part covers it whole
+  }
+  // These Westly trousers and boots are both authored as paired meshes. Their
+  // cuffs overlap across the ankle, which neither record otherwise reserves.
+  const westlyTrousers = slots.find(({ add }) => /(?:^|[\\/])war_misc_trsr0[23][a-f]\.nif$/i.test(add?.model ?? ''))?.add;
+  const westlyBoots = slots.find(({ add }) => /(?:^|[\\/])war_(?:misc_bt01[a-e]|smmrst_bt1[a-d])\.nif$/i.test(add?.model ?? ''))?.add;
+  if (westlyTrousers && westlyBoots && (!hasMesh || [westlyTrousers, westlyBoots].every(({ model }) => hasMesh(`meshes/${model}`)))) {
+    for (const name of ['left ankle', 'right ankle']) {
+      const part = ARMO_PART.findIndex((row) => row.name === name);
+      claim(part, 2, null);
+    }
   }
   if (hairHidden) claim(1, hairHidden, null);
   const adds = [];
@@ -1559,14 +1505,14 @@ function wornOrder(piece) {
     if (row?.type === MW_CLOTHING_TYPE.Shirt) return 10;
     return 11; // pants, shoes, belts
   }
-  const row = armorRowOf(piece.templateIndex);
-  if (row === DF_ARMOR_ROWS[ARMOR_ENUM.Helm]) return 2;
-  if (row === DF_ARMOR_ROWS[ARMOR_ENUM.Cuirass]) return 3;
-  if (row === DF_ARMOR_ROWS[ARMOR_ENUM.Greaves]) return 4;
-  if (row === DF_ARMOR_ROWS[ARMOR_ENUM.Left_Pauldron]) return 5;
-  if (row === DF_ARMOR_ROWS[ARMOR_ENUM.Right_Pauldron]) return 6;
-  if (row === DF_ARMOR_ROWS[ARMOR_ENUM.Boots]) return 7;
-  if (row === DF_ARMOR_ROWS[ARMOR_ENUM.Gauntlets] || row?.tokens.includes('bracer')) return 8;
+  const t = piece.templateIndex;
+  if (t === ARMOR_ENUM.Helm) return 2;
+  if (t === ARMOR_ENUM.Cuirass) return 3;
+  if (t === ARMOR_ENUM.Greaves) return 4;
+  if (t === ARMOR_ENUM.Left_Pauldron) return 5;
+  if (t === ARMOR_ENUM.Right_Pauldron) return 6;
+  if (t === ARMOR_ENUM.Boots) return 7;
+  if (t === ARMOR_ENUM.Gauntlets) return 8;
   return 12; // shields, the carried pair
 }
 

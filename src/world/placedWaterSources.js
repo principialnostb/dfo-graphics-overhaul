@@ -203,4 +203,3 @@ const MODELS = new Map([
 
 export const isPlacedWaterSource = record => MODELS.has(record);
 export const buildPlacedWaterSource = (archive, record) => MODELS.get(record)?.(archive);
-

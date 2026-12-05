@@ -379,6 +379,7 @@ test('AUDIT SHIP-REFIT the boot\'s install: DET\'s pieces and archive 1210/1230\
   assert.equal(installPortStandIns(), 0, 'once');
   const items = Object.entries(TOWN_ITEMS).flatMap(([a, rs]) => Object.keys(rs).map((r) => [Number(a), Number(r)]));
   assert.ok(n > items.length, 'DET\'s pictures and the items');
+  for (const record of [4, 5, 6]) assert.equal(hasTextureReplacement(38228, record), true, 'the fence materials are available without town mods');
   for (const [a, r] of items) assert.equal(hasTextureReplacement(a, r), true, `${a}_${r}`);
   for (const [a, rs] of Object.entries(DET_FLAT_STAND_INS)) for (const r of Object.keys(rs)) assert.equal(hasTextureReplacement(Number(a), Number(r)), true, `${a}_${r}`);
   for (const id of [45081, 45190, 45191, 45145]) assert.equal(hasCustomModel(id), true, `${id}`);
@@ -388,7 +389,7 @@ test('AUDIT SHIP-REFIT the boot\'s install: DET\'s pieces and archive 1210/1230\
   assert.deepEqual([hasCustomModel(45190), hasCustomModel(69424), hasTextureReplacement(1210, 10)], [true, false, true], 'the towns off: the boot\'s stand');
   towns = true;
   assert.equal(hasCustomModel(69424), true);
-  assert.match(readFileSync(join(ROOT, 'src/scenes/shared.js'), 'utf8'), /installImmersiveTravel\(\);[^\n]*\n\s+installPortStandIns\(\);/, 'the boot calls it');
+  assert.match(readFileSync(join(ROOT, 'src/scenes/shared.js'), 'utf8'), /installImmersiveTravel\(\);[\s\S]*?\n\s+installPortStandIns\(\);/, 'the boot calls it');
   resetAll();
 });
 

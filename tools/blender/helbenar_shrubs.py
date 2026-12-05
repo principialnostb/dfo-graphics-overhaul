@@ -248,4 +248,3 @@ for screen in bpy.data.screens:
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(DEST/"Helbenar Shrubs.blend"),compress=True)
 (DEST/"shrubs.json").write_text(json.dumps({"tiles":[base64.b64encode(t).decode() for t in tiles],"models":assets},separators=(",",":"))+"\n")
-

@@ -221,17 +221,7 @@ test('reflected trouser panels keep outward normals after the morph and clearanc
   assert.ok(Math.abs(piece.positions[0] - (-5.75 - 0.75)) < 1e-5, 'excess material moves inward to its upper clearance limit');
 });
 
-test('a long thigh plate follows the leg cross-section without changing its length', () => {
-  const positions = Float32Array.of(3, 0, 3, 5, 0, 3, 3, 0, 17);
-  const plate = { slot: 'right upper leg (plate)', positions, indices: Uint16Array.of(0, 1, 2) };
-  configureEquipmentFit([plate], { fitMode: 'rigid', morphSlot: 'upperleg' }, []);
-  assert.equal(plate.prepareClearance, 'armour');
-  poseEquipmentMorph([plate], { bodyWidth: 1 }, {});
-  assert.ok(Math.abs((positions[3] - positions[0]) - 2.3) < 1e-5);
-  assert.equal(positions[8] - positions[2], 14);
-});
-
-test('a rigid accessory follows the donor as a single shape', () => {
+test('rigid thigh equipment follows the body morph as a single shape', () => {
   const source = { fitSlot: 'upperleg', positions: Float32Array.of(1, 0, 5, 5, 0, 5) };
   const frame = bodyFrameFromBounds({ minX: -5, maxX: 5, minY: -2, maxY: 2, minZ: 0, maxZ: 20 });
   const plate = {

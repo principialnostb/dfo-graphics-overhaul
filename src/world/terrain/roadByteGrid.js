@@ -27,9 +27,11 @@ class PackedMask {
     return undefined;
   }
 
-  forEach(fn) {
+  has(key) { return this.get(key) !== undefined; }
+
+  forEach(fn, receiver) {
     for (let i = 0; i < this.bytes.length; i++) {
-      if (this.bytes[i]) fn(this.bytes[i], this.pixels[i]);
+      if (this.bytes[i]) fn.call(receiver, this.bytes[i], this.pixels[i], this);
     }
   }
 
@@ -37,13 +39,20 @@ class PackedMask {
     for (let i = 0; i < this.bytes.length; i++) if (this.bytes[i]) yield this.pixels[i];
   }
 
-  *[Symbol.iterator]() {
+  *values() {
+    for (const byte of this.bytes) if (byte) yield byte;
+  }
+
+  [Symbol.iterator]() { return this.entries(); }
+
+  *entries() {
     for (let i = 0; i < this.bytes.length; i++) if (this.bytes[i]) yield [this.pixels[i], this.bytes[i]];
   }
 }
 
 export function packedTerrainRoads(packed) {
   const { keys, roads, tracks } = packed;
+  if (roads.length !== keys.length || tracks.length !== keys.length) return unpackArenaRoads(packed);
   let split = keys.length;
   let roadCount = 0, trackCount = 0;
   for (let i = 0; i < keys.length; i++) {
@@ -54,6 +63,14 @@ export function packedTerrainRoads(packed) {
     }
     if (roads[i]) roadCount++;
     if (tracks[i]) trackCount++;
+  }
+  // Repeated keys in different runs must retain the decoder's last-write semantics.
+  if (split < keys.length) {
+    let lo = 0, hi = split;
+    while (lo < split && hi < keys.length) {
+      if (keys[lo] === keys[hi]) return unpackArenaRoads(packed);
+      if (keys[lo] < keys[hi]) lo++; else hi++;
+    }
   }
   const join = new Map();
   for (let i = 0; i < (packed.joinKeys?.length ?? 0); i++) join.set(packed.joinKeys[i], packed.join[i]);

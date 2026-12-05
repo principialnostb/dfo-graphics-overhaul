@@ -38,6 +38,7 @@ import { snowCoreGlsl } from './snowCoverGlsl.js'; // AUDIT PRECIP GROUND-5: the
 import { PUDDLE_RECORDS } from '../world/puddleMask.js'; // WATER-PUDDLE: the records whose water is their art's   // MAC2: the corner table is a leaf the player's feet share; WATER-DRAW1: the DRAW's half of it - the feet's is the law's own table, and the two are not the same question
 import { WIND_ROW_CALM, WIND_ROW_SPAN } from '../systems/wind/wind.js';
 import { getPref } from '../systems/uiPrefs.js'; // FT6: the switch, read here alone
+import { isEnhanced } from '../systems/uiSkin.js';
 import { FOG_GLSL } from './fogGlsl.js'; // AUDIT 68 S17-fog-glsl-dup: the fog every world pass takes, one home
 import { SEA_LOOK_GLSL, SEA_HAZE_BAND } from './horizonHaze.js'; // FAR-SEA1: the sea takes the far ring's haze; AUDIT FAR-SEA1 C12: and the open sea's light is one text with the ring's sea
 import { pageParam } from '../systems/pageQuery.js';
@@ -46,9 +47,15 @@ import { groundWanderGlsl, groundKindsGlsl } from './groundEdgeGlsl.js'; // COAS
 import { RIPPLE_CELLS, RIPPLE_SCALE } from '../world/water/waterRipples.js';
 import { NO_BED_DEPTH, SHELF_SHEET_DEPTH } from '../world/water/waterCorners.js'; // AUDIT WATER-NEXT H2: its one home, the water's leaf (the kernel's worker writes it)   // WATER-NEXT 4: the ripple field the shader reads   // PERF-URL: the page's query, parsed once a search
 
-/** The enhanced water setting and its URL override apply in either interface. */
+/** FT6 (2026-09-14, the Features arc): THE SWITCH, ONE HOME. Both
+ *  exterior hosts composed "the enhanced skin, the pref, the kill door"
+ *  inline, word for word - two copies of one law. This is the copy:
+ *  the enhanced skin (the classic lane draws DFU's flat tile), the
+ *  Enhanced water pref, and `?water=off` as the kill door. A town host
+ *  still asks tilemapRectHasWater beside it - that is the town's, not
+ *  the switch's. */
 export function waterSwitchOn(search = globalThis.location?.search ?? '') {
-  return !!getPref('enhancedWater') && pageParam('water', search) !== 'off'; // PERF-URL
+  return isEnhanced() && !!getPref('enhancedWater') && pageParam('water', search) !== 'off'; // PERF-URL
 }
 
 // ═══════════════════════════════════════════════════════════════════

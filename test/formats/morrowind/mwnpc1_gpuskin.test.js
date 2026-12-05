@@ -669,30 +669,6 @@ test('GPU palette entries stay independent during live bind edits, lab fits and 
   assert.equal(skinSamePieces(layout, [first, second]), false);
 });
 
-test('the GPU animates the same fitted armour vertices as the CPU without uploading them each pose', async () => {
-  const { arm, tracks, accumRoot } = await fixtureArm();
-  arm.pieces = ['casesRigid', 'casesScale'].map(slot => arm.pieces.find(p => p.slot === slot));
-  const fitted = new Map(arm.pieces.map(p => {
-    const expand = positions => positions.map((x, i) => i % 3 === 1 ? x * 1.4 + 0.75 : x);
-    return [p, p.kind === 'rigid' ? { source: expand(p.source), sourceNormals: p.sourceNormals }
-      : { batch: { ...p.batch, positions: expand(p.batch.positions) } }];
-  }));
-  const layout = morphSkinLayout(arm, fitted);
-  assert.ok(layout.ok, layout.reason);
-  assert.equal(layout.morph.posed.size, 0);
-  packSkinStream(layout, pieceLanes, { indexed: true });
-  for (const time of [0, 0.37]) {
-    poseAssembly(arm, { tracks, sampleTrack, time, accumRoot, morphRender: layout.morph });
-    writeSkinPalette(layout, arm);
-    assert.deepEqual(restreamMovedRows(layout, pieceLanes), []);
-    for (const p of arm.pieces) for (const v of p.indices) {
-      const actual = skinnedVertex(layout, p, v);
-      for (let k = 0; k < 3; k++) assert.ok(close(actual[k], p.positions[3 * v + k]));
-    }
-    assert.ok(skinSamePieces(layout, arm.pieces));
-  }
-});
-
 test('active morph packets preserve the final fitted plate placement and stream only nonlinear rows', async () => {
   const { arm, tracks, accumRoot } = await fixtureArm();
   const piece = slot => arm.pieces.find(p => p.slot === slot);

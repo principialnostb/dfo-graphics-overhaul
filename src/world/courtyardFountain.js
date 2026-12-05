@@ -94,4 +94,3 @@ export function buildCourtyardFountain(archive, { dry = false } = {}) {
   }
   return mesh;
 }
-

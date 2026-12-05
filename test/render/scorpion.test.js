@@ -70,4 +70,3 @@ test('scorpion corpse carries the same pose across its reaction and stays settle
     assert.ok(Math.abs(palette[end*stride+i]-palette[clips.Death[0]*stride+i]) < 1e-5);
   }
 });
-

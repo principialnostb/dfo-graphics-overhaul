@@ -1,7 +1,7 @@
-import { bodyVertexMorph, isMorphedBodySlot, measureBodyFrame, weldMorphedNormals } from '../../characters/bodyShape.js';
+import { bodyVertexMorph, isMorphedBodySlot, measureBodyFrame } from '../../characters/bodyShape.js';
 import { resetClip, sampleTrack } from './mwAnim.js';
 import { placeAtBone } from './mwBonePlacement.js';
-import { bakeSourceDisplacement, fitThighPlates, fitTrouserCalves, fitTrouserHips, fitTrousersUnderGreaves, isGreavesPanel, tuckTrouserCuffs } from './mwBootFit.js';
+import { bakeSourceDisplacement, fitTrouserCalves, fitTrousersUnderGreaves, tuckTrouserCuffs } from './mwBootFit.js';
 import { fitMorphedEquipment, poseEquipmentMorph } from './mwEquipmentFit.js';
 import { GRAPH_ROOT } from './mwSkin.js';
 
@@ -32,14 +32,9 @@ function maskWholeShirtChest(arm, piece) {
 }
 
 export function prepareEquipmentFit(arm) {
-  const slots = new Set(arm.legWear.filter(row => row.legWear === 'trousers' || row.legWear === 'footwear' || isGreavesPanel(row)).map(row => row.slot));
-  fitBaseGarments(arm);
-  // An exposed knee and its neighbours must bend from the same fitted
-  // shape as the armour. Applying width in posed space shifts a raised knee
-  // sideways through the poleyn, even when both fit in the standing pose.
-  const fitLegs = arm.legWear.some(row => row.legWear === 'footwear' || isGreavesPanel(row));
-  const fitArms = arm.pieces.some(piece => piece.prepareClearance === 'armGuard');
+  const slots = new Set(arm.legWear.filter(row => row.legWear === 'trousers').map(row => row.slot));
   const targets = arm.pieces.filter(piece => slots.has(piece.slot) || piece.prepareClearance);
+  fitBaseGarments(arm);
   if (!targets.length) return;
   const shirtBones = new Set(targets.filter(piece => piece.prepareClearance === 'wholeShirt')
     .flatMap(piece => (piece.batch?.skin?.bones ?? []).filter(bone => bone.ref != null).map(bone => bone.name.toLowerCase())));
@@ -53,13 +48,10 @@ export function prepareEquipmentFit(arm) {
       }
     }
   }
-  // With only boots or one gauntlet equipped the skin can be continuous
-  // all the way up to the chest. Keep both edges of every skin seam in the
-  // same space even when one edge is several body sections from the armour.
-  if (fitLegs || fitArms) targets.push(...arm.pieces.filter(piece => isMorphedBodySlot(piece.slot)));
   arm.preparedEquipmentFit = {
     pose: arm.pose, mats: arm.mats, targets,
     wholeTrouserSlots: new Set(arm.legWear.filter(row => row.wholeTrousers).map(row => row.slot)),
+    otherLegWear: arm.legWear.filter(row => !row.wholeTrousers),
   };
 }
 
@@ -67,7 +59,7 @@ function fitBaseGarments(arm) {
   // Cuirass-slot shirts can be rigid panels. Their neutral fit must be baked
   // before the NPC mesh is uploaded, even when no editor morph is active.
   const garments = arm.pieces.filter(piece => piece.bodyClearance?.trouserTop || piece.bodyClearance?.outfitChest ||
-    piece.prepareClearance === 'shirtPanel' || piece.prepareClearance === 'jerkin');
+    piece.prepareClearance === 'shirtPanel');
   if (!garments.length) return;
   const { skeleton, fns, pose, mats } = arm;
   const bare = arm.pieces.filter(piece => isMorphedBodySlot(piece.slot));
@@ -169,19 +161,14 @@ export function preparedEquipmentSources(arm, morph) {
   const before = targets.map(piece => piece.positions.slice());
   poseEquipmentMorph(reference, morph, { skeleton, pose, mats, skinBatch: fns.skinBatch });
   for (const piece of targets) if (piece.prepareClearance === 'wholeShirt') easeShirtBack(rig, piece);
-  const options = { poseOnly: true };
-  fitThighPlates(rig, arm.legWear, options);
   if (fit.wholeTrouserSlots.size) {
+    const options = { poseOnly: true };
     fitTrousersUnderGreaves(rig, arm.legWear, options);
-    fitTrouserHips(rig, arm.legWear, options);
     fitTrouserCalves(rig, arm.legWear, options);
+    tuckTrouserCuffs(rig, arm.legWear, options);
   }
-  tuckTrouserCuffs(rig, arm.legWear, { ...options, fitSkin: true });
-  const skin = targets.filter(piece => isMorphedBodySlot(piece.slot));
-  if (skin.length) weldMorphedNormals(skin, measureBodyFrame(skin, skeleton, mats, false));
   fit.key = key;
-  fit.sources = new Map(targets.map((piece, i) => [fit.targets[i], bakeSourceDisplacement(rig, piece, before[i],
-    isMorphedBodySlot(piece.slot) ? piece.normals : null)]));
+  fit.sources = new Map(targets.map((piece, i) => [fit.targets[i], bakeSourceDisplacement(rig, piece, before[i])]));
   finishShirtClearance(arm, fit, morph, fit.sources);
   return fit.sources;
 }

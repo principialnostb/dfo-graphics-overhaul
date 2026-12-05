@@ -9,7 +9,7 @@ const subtract = (a, b) => a.map((v, i) => v - b[i]);
 
 // Sample the shaft in calf space. Requiring a full section skips low shoes,
 // buckles and the raised plate in front of some boots.
-function bootShaft(boots, calf, foot, wholeTrousers) {
+function bootShaft(boots, calf, foot) {
   const inverse = invert33(calf.a);
   if (!inverse) return null;
   const height = mat33Apply(inverse, ...subtract(foot.t, calf.t))[0];
@@ -43,38 +43,15 @@ function bootShaft(boots, calf, foot, wholeTrousers) {
   });
   const top = profiles.findIndex((ring, i) => ring && profiles[i + 2] && profiles[i + 4]);
   if (top < 0) return null;
-  // The poleyn can extend above the shaft on just one side of the knee.
-  // Read its actual faces there so skin remains behind the open back.
-  const capDepth = Math.ceil(height * 0.4);
-  const cap = legRings(boots, point => {
-    const local = toCalf(point);
-    local[0] += capDepth;
-    return local;
-  }, capDepth + (wholeTrousers ? Math.ceil(height) : top) + 2, 16);
-  return { calf, toCalf, profiles, top, bottom: height + 2, cap, capDepth };
+  return { calf, toCalf, profiles, top, bottom: height + 2 };
 }
 
-// A loose trouser leg can cross the other leg's axis even in the bind pose.
-function legSides(piece) {
-  const bones = piece.batch?.skin?.bones;
-  if (!bones) return null;
-  const sides = new Float32Array(piece.positions.length / 3);
-  for (const bone of bones) {
-    const side = /^bip01 ([lr]) (?:thigh|calf|foot|toe)/i.exec(bone.name ?? '')?.[1];
-    if (!side) continue;
-    const sign = side.toLowerCase() === 'l' ? -1 : 1;
-    for (let i = 0; i < bone.indices.length; i++) sides[bone.indices[i]] += sign * bone.weights[i];
-  }
-  return sides;
-}
-
-function cuffTarget(point, shafts, side, wholeTrousers) {
+function cuffTarget(point, shafts) {
   let shaft = null, local = null, nearest = 12;
   for (const candidate of shafts) {
-    if (side && candidate.side !== side) continue;
     const v = candidate.toCalf(point);
     const distance = Math.hypot(v[1], v[2]);
-    if (v[0] >= -candidate.capDepth && v[0] <= candidate.bottom && distance < nearest) {
+    if (v[0] >= candidate.top - 1.5 && v[0] <= candidate.bottom && distance < nearest) {
       shaft = candidate;
       local = v;
       nearest = distance;
@@ -82,35 +59,14 @@ function cuffTarget(point, shafts, side, wholeTrousers) {
   }
   if (!shaft) return null;
   const [x, y, z] = local;
-  if (x < shaft.top) {
-    const radius = Math.hypot(y, z);
-    if (radius < 0.5) return null;
-    const h = x + shaft.capDepth;
-    const shell = legSurfaceRadius(shaft.cap[Math.floor(h)], h, y / radius, z / radius);
-    if (shell < 2 || radius <= shell - 1.25) return null;
-    const scale = (shell - 1.25) / radius - 1;
-    return mat33Apply(shaft.calf.a, 0, y * scale, z * scale);
-  }
   let ring = Math.max(shaft.top, Math.min(Math.round(x), shaft.profiles.length - 1));
   while (!shaft.profiles[ring]) ring--;
   const [cy, cz, ry, rz] = shaft.profiles[ring];
   const radius = Math.hypot((y - cy) / ry, (z - cz) / rz);
+  if (radius <= 1) return null;
   const blend = Math.min(1, (x - shaft.top + 1.5) / 2.5);
-  const scale = radius > 1 ? 1 - blend * (1 - 1 / radius) : 1;
-  let newY = cy + (y - cy) * scale, newZ = cz + (z - cz) * scale;
-  if (wholeTrousers) {
-    // Overlapping boot plates can taper inside the shaft's elliptical envelope.
-    const r = Math.hypot(newY, newZ), h = x + shaft.capDepth;
-    if (r > 1 && h < shaft.cap.length) {
-      const shell = legSurfaceRadius(shaft.cap[Math.floor(h)], h, newY / r, newZ / r);
-      if (shell > 1.5) {
-        const tuck = Math.min(1, Math.max(shell * 0.4, shell - 2) / r);
-        newY *= tuck;
-        newZ *= tuck;
-      }
-    }
-  }
-  return Math.abs(newY - y) + Math.abs(newZ - z) > 1e-5 ? mat33Apply(shaft.calf.a, 0, newY - y, newZ - z) : null;
+  const scale = 1 - blend * (1 - 1 / radius);
+  return mat33Apply(shaft.calf.a, 0, cy + (y - cy) * scale - y, cz + (z - cz) * scale - z);
 }
 
 // Convert the measured displacement back into the garment's source space so
@@ -132,31 +88,22 @@ function sourceMatrices(piece, arm) {
   return matrices;
 }
 
-export function tuckTrouserCuffs(arm, wornAdds, { poseOnly = false, fitSkin = !poseOnly } = {}) {
+export function tuckTrouserCuffs(arm, wornAdds, { poseOnly = false } = {}) {
   const trousers = new Set(wornAdds.filter((row) => row.legWear === 'trousers').map((row) => row.slot));
+  if (!trousers.size) return false;
   const footwear = new Set(wornAdds.filter((row) => row.legWear === 'footwear').map((row) => row.slot));
-  if (!footwear.size) return false;
-  // Both skin sections own vertices on the same knee seam. Apply the same
-  // displacement on both sides when a poleyn reaches above the joint.
-  const targets = arm.pieces.filter(piece => trousers.has(piece.slot) ||
-    (fitSkin && /^(upperleg|knee)(?::|$)/.test(piece.bodySection ?? piece.slot)));
-  if (!targets.length) return false;
   const boots = arm.pieces.filter((piece) => footwear.has(piece.slot));
   if (!boots.length) return false;
-  const wholeSlots = new Set(wornAdds.filter(row => row.wholeTrousers).map(row => row.slot));
   const bone = (name) => arm.mats.get(arm.skeleton.byName.get(name));
   const shafts = ['l', 'r'].flatMap((side) => {
     const calf = bone(`bip01 ${side} calf`), foot = bone(`bip01 ${side} foot`);
-    const opposite = side === 'l' ? 'right ' : 'left ';
-    const shaft = calf && foot && bootShaft(boots.filter(piece => !piece.slot.startsWith(opposite)), calf, foot, wholeSlots.size > 0);
-    return shaft ? [{ ...shaft, side: side === 'l' ? -1 : 1 }] : [];
+    const shaft = calf && foot && bootShaft(boots, calf, foot);
+    return shaft ? [shaft] : [];
   });
   if (!shafts.length) return false;
   let fitted = false;
-  for (const piece of targets) {
-    const sides = legSides(piece);
-    const whole = wholeSlots.has(piece.slot);
-    fitted = moveVertices(arm, piece, (point, v) => cuffTarget(point, shafts, Math.sign(sides?.[v] ?? 0), whole), poseOnly) || fitted;
+  for (const piece of arm.pieces.filter((p) => trousers.has(p.slot))) {
+    fitted = moveVertices(arm, piece, (point) => cuffTarget(point, shafts), poseOnly) || fitted;
   }
   return fitted;
 }
@@ -213,12 +160,11 @@ function legSurfaceRadius(triangles, height, y, z) {
 }
 
 /** Fit the lower rim of an open thigh plate to its wearer's exposed knee.
- * The inner lip and the outer face can share a direction. A narrow point
- * on the lip must not inflate the entire ring of metal.
+ * Move the whole rim coherently so the plate keeps its shape and the knee
+ * can stay visible below and behind it. The fitted source serves GPU skinning.
  */
 export function fitThighPlates(arm, wornAdds, { poseOnly = false } = {}) {
-  const slots = new Set(wornAdds.filter(row => row.legWear === 'thighPlate' ||
-    (isGreavesPanel(row) && row.partName.endsWith(' upper leg'))).map(row => row.slot));
+  const slots = new Set(wornAdds.filter((row) => row.legWear === 'thighPlate').map((row) => row.slot));
   if (!slots.size) return false;
   const knees = arm.pieces.filter(p => /^knee:|^knee$/.test(p.bodySection ?? p.slot));
   if (!knees.length) return false;
@@ -242,15 +188,18 @@ export function fitThighPlates(arm, wornAdds, { poseOnly = false } = {}) {
         triangles.push({ points, min: Math.min(...heights), max: Math.max(...heights) });
       }
     }
+    let overlap = 0;
+    for (const v of new Set(piece.indices)) {
+      const [x, y, z] = local(piece.positions.subarray(v * 3, v * 3 + 3)), radius = Math.hypot(y, z);
+      if (x < length * 0.45 || radius < 0.5) continue;
+      overlap = Math.max(overlap, legSurfaceRadius(triangles, x, y / radius, z / radius) - radius);
+    }
+    if (overlap < 0.1) continue;
+    const clearance = Math.min(length * 0.12, overlap + 0.9);
     fitted = moveVertices(arm, piece, (point) => {
       const [x, y, z] = local(point), radius = Math.hypot(y, z);
-      if (x < length * 0.45 || radius < 0.5) return null;
-      const ny = y / radius, nz = z / radius;
-      const skin = Math.max(legSurfaceRadius(triangles, x, ny, nz), legSurfaceRadius(triangles, x - 2, ny, nz),
-        legSurfaceRadius(triangles, x + 2, ny, nz));
-      if (!skin || skin + 1.5 <= radius) return null;
-      const clearance = Math.min(length * 0.10, skin + 1.5 - radius);
-      const blend = Math.min(1, (x / length - 0.45) / 0.23);
+      const blend = Math.min(1, Math.max(0, (x / length - 0.30) / 0.38));
+      if (!blend || radius < 0.5) return null;
       const shift = clearance * blend / radius;
       return mat33Apply(thigh.a, 0, y * shift, z * shift);
     }, poseOnly) || fitted;
@@ -282,8 +231,6 @@ export function fitTrouserCalves(arm, wornAdds, { poseOnly = false } = {}) {
   const trousers = arm.pieces.filter(piece => slots.has(piece.slot));
   const skin = arm.pieces.filter(piece => /^ankle(?::|$)/.test(piece.bodySection ?? piece.slot));
   if (!trousers.length || !skin.length) return false;
-  const bootSlots = new Set(wornAdds.filter(row => row.legWear === 'footwear').map(row => row.slot));
-  const boots = poseOnly ? [] : arm.pieces.filter(piece => bootSlots.has(piece.slot));
   const bone = name => arm.mats.get(arm.skeleton.byName.get(name));
   const calves = ['l', 'r'].flatMap(side => {
     const calf = bone(`bip01 ${side} calf`), foot = bone(`bip01 ${side} foot`);
@@ -292,8 +239,7 @@ export function fitTrouserCalves(arm, wornAdds, { poseOnly = false } = {}) {
     const local = point => mat33Apply(inverse, ...subtract(point, calf.t));
     const height = local(foot.t)[0];
     if (height < 12) return [];
-    // The ankle mesh can extend past the foot joint into the heel of a boot.
-    const count = Math.ceil(height + (boots.length ? 7 : 1));
+    const count = Math.ceil(height + 1);
     const rings = legRings(skin.map(piece => piece.calfFitIndices ? { ...piece, indices: piece.calfFitIndices } : piece), local, count, 11);
     const cloth = legRings(trousers, local, count, 11);
     const enclosed = [];
@@ -312,21 +258,7 @@ export function fitTrouserCalves(arm, wornAdds, { poseOnly = false } = {}) {
       enclosed[x] = directions === LEG_DIRECTIONS.length;
       return push;
     });
-    // A calf triangle can run from the trouser cuff all the way to the foot.
-    // Keep tracking coverage past the hem only if a closed shaft meets it.
-    // Otherwise the whole triangle survives and shows through the tucked cuff.
-    if (boots.length && enclosed.some(Boolean)) {
-      const shaft = legRings(boots, local, count, 14);
-      let overlap = 0;
-      for (let x = 0; x < count; x++) {
-        const closed = shaft[x].length && LEG_DIRECTIONS.every(([y, z]) => legSurfaceRadius(shaft[x], x, y, z) > 0.8);
-        if (!closed) overlap = 0;
-        else if (enclosed[x]) overlap++;
-        else if (overlap >= 3) enclosed[x] = true;
-        else overlap = 0;
-      }
-    }
-    return [{ calf, local, rings, profile, enclosed, side: side === 'l' ? -1 : 1 }];
+    return [{ calf, local, rings, profile, enclosed }];
   });
   if (!poseOnly) for (const piece of skin) {
     // Skin and fabric bend with different weights. Omit only triangles wholly
@@ -359,12 +291,9 @@ export function fitTrouserCalves(arm, wornAdds, { poseOnly = false } = {}) {
   }
   let fitted = false;
   for (const piece of trousers) {
-    const sides = legSides(piece);
-    fitted = moveVertices(arm, piece, (point, v) => {
-      const side = Math.sign(sides?.[v] ?? 0);
+    fitted = moveVertices(arm, piece, point => {
       let fit = null, nearest = 10;
       for (const candidate of calves) {
-        if (side && candidate.side !== side) continue;
         const [x, y, z] = candidate.local(point);
         const radius = Math.hypot(y, z);
         if (x < 4 || x >= candidate.rings.length || radius < 0.5 || radius >= nearest) continue;
@@ -408,60 +337,12 @@ function chainHemOpening(armour, cloth, rim) {
   return x => opening * Math.max(0, Math.min(1, (x - rim + 14) / 12));
 }
 
-export function bakeSourceDisplacement(arm, piece, original, posedNormals = null) {
+export function bakeSourceDisplacement(arm, piece, original) {
   moveVertices(arm, piece, (point, v) => {
     const shift = subtract(point, original.subarray(v * 3, v * 3 + 3));
     return shift.some(Boolean) ? shift : null;
   });
-  if (!posedNormals) return piece.kind === 'skinned' ? { batch: piece.batch } : { source: piece.source, sourceNormals: piece.sourceNormals };
-  // The neighbouring body section can use a different local basis. Preserve
-  // their shared lighting normal in each basis before the next animation.
-  const matrices = sourceMatrices(piece, arm);
-  const attachment = arm.mats.get(piece.attachRef);
-  const rigidInverse = attachment && invert33(attachment.a);
-  const normals = posedNormals.slice();
-  for (let i = 0; i < normals.length; i += 3) {
-    const inverse = matrices ? invert33(matrices.subarray(i * 3, i * 3 + 9)) : rigidInverse;
-    if (!inverse) continue;
-    const [x, y, z] = mat33Apply(inverse, normals[i], normals[i + 1], normals[i + 2]);
-    const length = Math.hypot(x, y, z) || 1;
-    normals[i] = (piece.mirrored ? -x : x) / length;
-    normals[i + 1] = y / length;
-    normals[i + 2] = z / length;
-  }
-  return matrices ? { batch: { ...piece.batch, normals } } : { source: piece.source, sourceNormals: normals };
-}
-
-export function isArmourHipPanel(row) {
-  return row.piece?.kind === 'armor' && (row.partName === 'skirt' || row.partName === 'groin');
-}
-
-export function fitTrouserHips(arm, wornAdds, { poseOnly = false } = {}) {
-  const hipSlots = new Set(wornAdds.filter(isArmourHipPanel).map(row => row.slot));
-  if (!hipSlots.size) return false;
-  const hipPanels = arm.pieces.filter(piece => hipSlots.has(piece.slot));
-  const pelvis = arm.mats.get(arm.skeleton.byName.get('bip01 pelvis'));
-  if (!pelvis || !hipPanels.length) return false;
-  const trousers = new Set(wornAdds.filter(row => row.wholeTrousers).map(row => row.slot));
-  const clothes = arm.pieces.filter(piece => trousers.has(piece.slot));
-  if (!clothes.length) return false;
-  let fitted = false;
-  // Both calls run in the standing reference pose. A radial sample of the
-  // actual tassets leaves the openings between the metal panels intact.
-  const [cx, cy, cz] = pelvis.t;
-  const local = ([x, y, z]) => [z - cz + 24, x - cx, y - cy];
-  const rings = legRings(hipPanels, local, 48);
-  for (const cloth of clothes) {
-    fitted = moveVertices(arm, cloth, point => {
-      const [h, x, y] = local(point), radius = Math.hypot(x, y);
-      if (h < 0 || h >= rings.length || radius < 1) return null;
-      const shell = legSurfaceRadius(rings[Math.floor(h)], h, x / radius, y / radius);
-      if (shell < 3 || radius <= shell - 2) return null;
-      const shift = (shell - 2) / radius - 1;
-      return [x * shift, y * shift, 0];
-    }, poseOnly) || fitted;
-  }
-  return fitted;
+  return piece.kind === 'skinned' ? { batch: piece.batch } : { source: piece.source, sourceNormals: piece.sourceNormals };
 }
 
 /** Fit the cloth under an armour panel, including trousers carried on the groin slot. */
@@ -486,7 +367,7 @@ export function fitTrousersUnderGreaves(arm, wornAdds, { poseOnly = false } = {}
     if (length <= 0) continue;
     const count = Math.ceil(length + 5);
     if (!plates.length) {
-      fittings.push({ thigh, local, count, side: boneSide === 'l' ? -1 : 1, rings: null });
+      fittings.push({ thigh, local, count, rings: null });
       continue;
     }
     const armour = legRings(plates, local, count);
@@ -506,35 +387,34 @@ export function fitTrousersUnderGreaves(arm, wornAdds, { poseOnly = false } = {}
     let needsFit = false;
     const rings = armour.map((section, height) => {
       if (!section.length) return 1;
-      const scales = [];
+      const scales = chain ? [] : null;
       const margin = 0.65 - opening(height);
+      let tightest = 1;
       for (const [y, z] of LEG_DIRECTIONS) {
         const outside = legSurfaceRadius(section, height, y, z);
         const inside = outside < 0.8 ? 0 : legSurfaceRadius(cloth[height], height, y, z);
         const clearance = outside - margin;
         const scale = inside > 0 && inside > clearance && inside < 14 ? Math.max(0.35, clearance / inside) : 1;
-        scales.push(scale);
-        needsFit ||= scale < 1;
+        scales?.push(scale);
+        tightest = Math.min(tightest, scale);
       }
-      return scales;
+      needsFit ||= tightest < 1;
+      return scales ?? tightest;
     });
     fittings.push({
-      thigh, local, count, lastCovered, chain, side: boneSide === 'l' ? -1 : 1, armour,
-      rings: needsFit || (!chain && lastCovered >= 0) ? rings : null,
+      thigh, local, count, lastCovered, chain,
+      rings: needsFit ? rings : null,
     });
   }
   if (!fittings.some(fit => fit.rings)) return fitted;
   for (const piece of clothes) {
-    const sides = legSides(piece);
-    fitted = moveVertices(arm, piece, (point, v) => {
-      const side = Math.sign(sides?.[v] ?? 0);
-      let fit = null, nearest = side ? Infinity : 14;
+    fitted = moveVertices(arm, piece, point => {
+      let fit = null, nearest = 14;
       for (const candidate of fittings) {
-        if (side && candidate.side !== side) continue;
         const [x, y, z] = candidate.local(point);
         const radius = Math.hypot(y, z);
         if (x < -2 || x > candidate.count + 1 || radius >= nearest) continue;
-        fit = { candidate, x, y, z, radius };
+        fit = { candidate, x, y, z };
         nearest = radius;
       }
       if (!fit?.candidate.rings) return null;
@@ -549,7 +429,7 @@ export function fitTrousersUnderGreaves(arm, wornAdds, { poseOnly = false } = {}
       // Spread the tightest neighbouring profile into the seam so long cloth
       // triangles cannot bridge two fitted rings and cross the plate.
       let scale = 1;
-      const direction = (Math.atan2(z, y) * 8 / Math.PI + 16) % 16;
+      const direction = candidate.chain ? (Math.atan2(z, y) * 8 / Math.PI + 16) % 16 : 0;
       const sector = Math.floor(direction), next = (sector + 1) % 16;
       const sampleHeight = candidate.chain ? Math.min(x, candidate.lastCovered - 2) : x;
       for (let i = Math.max(0, Math.ceil(sampleHeight - 4)); i <= Math.min(candidate.rings.length - 1, Math.floor(sampleHeight + 4)); i++) {
@@ -557,12 +437,6 @@ export function fitTrousersUnderGreaves(arm, wornAdds, { poseOnly = false } = {}
         const ring = candidate.rings[i];
         const localScale = typeof ring === 'number' ? ring : ring[sector] + (ring[next] - ring[sector]) * (direction - sector);
         scale = Math.min(scale, 1 - (1 - localScale) * weight);
-      }
-      if (!candidate.chain && side && fit.radius > 0.5 && x >= 0 && x < candidate.count) {
-        // The outermost fabric hit can belong to the opposite trouser leg.
-        // Constrain the actual vertex against its own plate in that direction.
-        const shell = legSurfaceRadius(candidate.armour[Math.floor(x)], x, y / fit.radius, z / fit.radius);
-        if (shell > 1.5) scale = Math.min(scale, Math.max(shell * 0.45, shell - 2.5) / fit.radius);
       }
       if (candidate.chain) {
         // The soft chain hem should meet the knee without pinching the

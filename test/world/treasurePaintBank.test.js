@@ -7,15 +7,15 @@ import { WORKSHOP_WOOD } from '../../src/world/dungeonWorkshopWood.js';
 import { DAMP_POST_WOOD } from '../../src/world/shorePost.js';
 import { TreasurePaintBank, treasurePaints, TREASURE_ART } from '../../src/world/treasureModel.js';
 
-test('each procedural picture matches the complete RGBA bank', () => {
+test('each procedural picture matches the complete original RGBA bank', () => {
   const full = treasurePaints(), hash = createHash('sha256');
-  assert.equal(Object.keys(full).length, 123);
+  assert.equal(Object.keys(full).length, 54);
   for (const key of Object.keys(full)) {
     const i = Number(key), paint = full[i];
     hash.update(JSON.stringify([i, paint.width, paint.height]));
     hash.update(paint.colors);
   }
-  assert.equal(hash.digest('hex'), 'f6863d1876fdff0a072d15cdbb4418a4254e0d9bf1d1edac4020716c780ec15e');
+  assert.equal(hash.digest('hex'), 'e2e9663321cd0445bbb67f8408fed9670a6b3d8491974b341813871caac59bc6');
   const sparse = new TreasurePaintBank();
   assert.equal(sparse.size, 0);
   const post = sparse.get(DAMP_POST_WOOD);
@@ -97,25 +97,4 @@ test('a failed mesh allocation releases only new pictures and permits a retry', 
   releaseTreasureModel(renderer, dry);
   releaseTreasureModel(renderer, wet);
   assert.deepEqual(renderer.released, [[TREASURE_ART, water], [TREASURE_ART, stone], [TREASURE_ART, water]]);
-});
-
-test('a loaded furnishing releases its private atlas with its final mesh lease', () => {
-  const renderer = trackingRenderer();
-  const sentinel = buildCourtyardFountain(TREASURE_ART, { dry: true });
-  acquireTreasureModel(renderer, sentinel, null, sentinel);
-  const record = {};
-  const slot = 10000;
-  const data = {
-    ...sentinel,
-    subMeshes: sentinel.subMeshes.map(part => ({ ...part, textureRecord: slot })),
-    ownedPaints: new Map([[slot, { width: 1, height: 1, colors: Uint8Array.of(11, 22, 33, 255) }]]),
-  };
-  const mesh = acquireTreasureModel(renderer, record, null, data);
-  assert.equal(acquireTreasureModel(renderer, record, null, data), mesh);
-  releaseTreasureModel(renderer, record);
-  assert.deepEqual(renderer.released, []);
-  releaseTreasureModel(renderer, record);
-  assert.deepEqual(renderer.released, [[TREASURE_ART, slot]]);
-  releaseTreasureModel(renderer, sentinel);
-  assert.deepEqual(renderer.released, [[TREASURE_ART, slot], [TREASURE_ART, COURTYARD_PAINT.stone]]);
 });

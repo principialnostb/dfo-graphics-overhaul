@@ -36,4 +36,3 @@ test('the exported spider holds the same skin pose across the death transition',
   const last=clips.Fatal[0]+clips.Fatal[1]-1;
   for(let i=0;i<stride;i++) assert.ok(Math.abs(pose[last*stride+i]-pose[clips.Death[0]*stride+i])<1e-5);
 });
-

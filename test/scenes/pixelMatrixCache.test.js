@@ -70,7 +70,7 @@ test('pixelBuild marks its own fixed placements and leaves borrowed world placem
   assert.deepEqual(marked, [
     'multiply(originMatrix, w.matrix)',
     'multiply(originMatrix, placed.matrix)',
-    'trs(locLocal[0], locLocal[1], locLocal[2], 0, 0, 0), box = transformedAabb(archAabb(fabricId, cpuF.positions), local)',
+    'trs(locLocal[0], locLocal[1], locLocal[2], 0, 0, 0), box = transformedAabb(archAabb(fabric.modelId, cpuF.positions), local)',
     'multiply(origin, holdModelMatrix(hm))',
   ]);
   assert.equal(source.match(/markFixedPixelLocal\(/g).length, marked.length);

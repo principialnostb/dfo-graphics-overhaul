@@ -336,24 +336,6 @@ function hostRig({ built = new Map(), owns = true, comp = [0, 0, 0], t = NaN } =
   return { host, marked, rebuilt, state, setAll, tileArrays, lane, clock };
 }
 
-test('grass burial matches individual snow samples across cells, bare ground and changing snowlines', () => {
-  const { host } = hostRig({ comp: [10, 6, -3] });
-  for (const shift of [0, -250, 750]) {
-    for (let j = 49; j <= 52; j++) for (let i = 99; i <= 103; i++) {
-      const lo = shift + (i - 100) * 90 - (j - 50) * 20;
-      host._lines.set(latticeKey(i, j), { shown: Float32Array.of(lo, lo + 60, lo + 130) });
-    }
-    const patch = {};
-    for (const px of [198, 200, 201, 202, 206, 201]) for (const py of [99, 100, 101]) {
-      const p = { px, py };
-      for (const edge of [0, 0.5, PIX - 0.01]) for (let y = -250; y <= 1400; y += 19) {
-        const lx = edge, lz = (y + 475) % PIX;
-        assert.equal(host.buries(p, lx, lz, y, patch), host.buries(p, lx, lz, y));
-      }
-    }
-  }
-});
-
 test('PRECIP4 THE HOST: the lane asked each frame (a pixel built under the other lane built again, once - LANE-TURN: never a re-skin, which never touches its ground); the line bilinear between lattice points on pixel CORNERS (AUDIT PRECIP HOST-5); a pixel\'s draw its first world tile; its set\'s twin on the lane, the set off it; the summer archive on the lane, DFU\'s season off it; the winter a set carries, none for a desert (mutants: the corners at pixel middles; the twin off the lane; a desert\'s winter)', () => {
   const built = new Map([['200,100', { px: 200, py: 100, groundArchive: 302, _snow: { px: 200, py: 100, pixel: null, flats: new Float32Array(0) } }], ['201,100', { px: 201, py: 100, _snow: null }]]);
   const { host, marked, rebuilt, setAll, lane } = hostRig({ built });

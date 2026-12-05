@@ -429,7 +429,7 @@ test('TESA-LANDS THE DOORS: the ground sets\' module dresses a zone\'s key a rec
   assert.match(pb, /near\.map\(\(c, k\) => localGround && k === 4 \? groundArchive : neighbourSet\(px, py, k,/);
   const sh = read('src/systems/landsSwitch.js');
   assert.match(sh, /if \(pageParam\('lands', search\) === 'off' && !isOnlinePage\(search\)\) return false;/);
-  assert.match(sh, /const row = onlineForcedPref\('tamrielLands', search\) \?\? getPref\('tamrielLands'\);\n\s+return !!row;/);
+  assert.match(sh, /const row = onlineForcedPref\('tamrielLands', search\) \?\? getPref\('tamrielLands'\);\n\s+return !!row && \(isOnlinePage\(search\) \|\| isEnhanced\(search\)\);/);
   assert.match(read('src/scenes/shared.js'), /export \{ tamrielLandsOn \} from '\.\.\/systems\/landsSwitch\.js';/);
   const feats = read('src/systems/features.js');
   assert.match(feats, /id: 'tamriel-lands'/);
@@ -438,13 +438,6 @@ test('TESA-LANDS THE DOORS: the ground sets\' module dresses a zone\'s key a rec
 
 test('Helbenar replaces the centre recipe only inside its map pixel', async () => {
   const { helbernar, reliefLayer } = await import('../../src/world/tamriel/helbernar.js');
-  const { tamrielLandsOn } = await import('../../src/systems/landsSwitch.js');
-  for (const skin of ['classic', 'enhanced']) {
-    for (const mode of ['', '&online']) {
-      const lands = tamrielLandsOn('?skin=' + skin + mode);
-      assert.strictEqual(lands && landsNine(3269,543)[4]?.flora, helbernar.flora);
-    }
-  }
   for (let x = 3268; x <= 3270; x++) for (let y = 542; y <= 544; y++) {
     assert.deepEqual(landsNine(x, y).map((zone, i) => zone?.flora === helbernar.flora ? i : -1).filter(i => i >= 0),
       x === 3269 && y === 543 ? [4] : []);

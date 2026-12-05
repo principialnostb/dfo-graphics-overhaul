@@ -151,4 +151,3 @@ for species, name in enumerate(SPECIES):
 bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=str(DEST/"Helbenar Meadow Stems.blend"),compress=True)
 (DEST/"meadowStems.json").write_text(json.dumps(dict(models=models,tiles=list(map(base64bytes,tiles))),separators=(",",":"))+"\n")
-

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {buildTorchBody,torchKind,TORCH_ARCHIVE} from '../../src/world/torchModel.js';
 import { identity, transformPoint } from '../../src/world/mat4.js';
 import { campfireLayerGeometry } from '../../src/world/campfireFlameCache.js';
-import { CAMPFIRE_ARCHIVE } from '../../src/world/campfireModel.js';
+import { CAMPFIRE_ARCHIVE, CAMPFIRE_FRAMES } from '../../src/world/campfireModel.js';
 import { buildLightFixture, fixtureRecord, fixtureEmits } from '../../src/world/lightFixtureModel.js';
 import { Collider } from '../../src/player/collider.js';
 import { findTorchMount, fixtureCeilingGap, mountTorchBatch, torchMountAt, TORCH_COLLAR_Y } from '../../src/world/torchMount.js';
@@ -35,10 +35,10 @@ test('torch owners build only visible bodies and layers, reuse the exact camp an
     drawMesh: mesh => draws.push(mesh),
   };
   const pole = createTorchVisual(renderer, 'pole'), wood = createTorchVisual(renderer, 'wood');
-  assert.equal(meshes.length, 0);
-  assert.equal(uploads.length, 0);
+  const shared = 2 + 3 * CAMPFIRE_FRAMES;
+  assert.equal(meshes.length, shared);
   pole.draw([0, 0, 0], 1, 0);
-  assert.equal(meshes.length, 4);
+  assert.equal(meshes.length, shared);
   for (const [i, layer] of ['core', 'middle', 'outer'].entries()) {
     const source = campfireLayerGeometry(0, layer), drawn = draws[i + 1];
     for (const field of ['positions', 'normals', 'uvs', 'indices']) assert.equal(drawn[field], source[field]);
@@ -47,10 +47,10 @@ test('torch owners build only visible bodies and layers, reuse the exact camp an
     assert.ok(source.slots.every(slot => slot.archive === CAMPFIRE_ARCHIVE));
   }
   wood.draw([0, 0, 0], 1, 0);
-  assert.equal(meshes.length, 5);
+  assert.equal(meshes.length, shared);
   assert.deepEqual(draws.slice(5), draws.slice(1, 4));
   pole.draw([0, 0, 0], 1, 1 / 12);
-  assert.equal(meshes.length, 8);
+  assert.equal(meshes.length, shared);
   assert.notEqual(draws[9], draws[1]);
   const materialRecords = meshes.flatMap(mesh => mesh.subMeshes.map(part => part.textureRecord));
   assert.deepEqual(uploads, [...new Set(materialRecords)]);
@@ -64,7 +64,7 @@ test('torch owners build only visible bodies and layers, reuse the exact camp an
   assert.deepEqual(evicted, emission.map(record => `${TORCH_ARCHIVE}_${record}`));
   const iron = createTorchVisual(renderer, 'iron');
   iron.draw([0, 0, 0], 1, 0);
-  assert.equal(meshes.length, 12);
+  assert.equal(meshes.length, shared + 1 + 3 * CAMPFIRE_FRAMES);
   assert.notEqual(draws[13], draws[1]);
   iron.destroy();
 });

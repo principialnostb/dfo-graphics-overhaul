@@ -2076,7 +2076,7 @@ export function createWorldModes(host) {
     if (pn._mwLook !== undefined) return pn._mwLook;
     const dict = townTalk?.factionDict ?? null;
     if (!dict) return null;
-    return standingPersonLook(pn, { ...staticNpcSceneCtx(pn), flats: figureCtx.flats }, dict, figureCtx.race);   // AUDIT PROVINCE-FOLK A2: the faction table and the region's race, as the street's
+    return standingPersonLook(pn, staticNpcSceneCtx(pn), dict, figureCtx.race);   // AUDIT PROVINCE-FOLK A2: the faction table and the region's race, as the street's
   };
   /** MWNPC8c (section 13c): A QUEST'S STOOD PERSON (standQuestFlatIn - Azura summoned, a questor at a marker) read as
    *  the click reads them (clickQuestFlat: the Person's gender, faction and name seed through the bridge's SetLayoutData,
@@ -2110,7 +2110,7 @@ export function createWorldModes(host) {
     const dict = townTalk?.factionDict ?? null;
     if (!dict || !questBridge) return null;   // never before the faction table
     const data = { ...questStandNpcData(s, person, buildingKey), billboardArchiveIndex: s.archive, billboardRecordIndex: s.record, questPerson: true };   // the born pair: the child's law; STALL-FLATS: a person by the quest's word
-    return personLook(s, data, dict.get(person.factionId ?? 0) ?? null, null, figureCtx.flats?.getFlatData(s.archive, s.record));
+    return personLook(s, data, dict.get(person.factionId ?? 0) ?? null);
   };
   /** MWNPC8c: a list of quest stands offered on `lane` - a stood, active person at their base where the marker they ride
    *  has carried them (questStandBox's base); every other stand's billboard drawn. */
@@ -2477,7 +2477,6 @@ export function createWorldModes(host) {
   });
   function makeInteriorGuards(ctx) {
     return createCityGuards({
-      watchTown: () => questSceneCtx?.()?.mapId ?? null,
       renderer, collider: ctx.collider, nav: interiorNav, fetchBytes, getTexture, uploadRecordFrame,   // INDOOR-WATCH: the room's mesh
       playerEntity, audio, shake: (k) => host.shakeCamera?.(k),   // AUDIT TELL H6: a watchman indoors staggered by my blow
       // AUDIT 63 F42: makeInteriorFoes' dep, on the pool standing

@@ -38,6 +38,7 @@
 //               WIND_STEP_DT_MAX so a hitch never throws the field
 
 import { labWindSlider } from '../../render/labGrass.js';
+import { isEnhanced } from '../uiSkin.js';
 import { getPref } from '../uiPrefs.js';
 import { TALL_FLAT_HEIGHT } from '../../world/flatDistance.js';
 import { pageParam } from '../pageQuery.js';   // AUDIT PERF-URL A4: the ?sway=off door reads the page's one parse
@@ -117,7 +118,7 @@ export function floraSwayOf(archive, natureArchive, height) {
  *  the Features home, the player's own online), and `?sway=off` the
  *  kill door. Read once a frame by the two exterior hosts. */
 export function floraSwayOn(search = globalThis.location?.search ?? '') {
-  return !!getPref('floraSway') && !swayDisabled(search);
+  return isEnhanced() && !!getPref('floraSway') && !swayDisabled(search);
 }
 
 /** PERF-SUN (2026-09-19): the `?sway=off` door, READ ONCE.

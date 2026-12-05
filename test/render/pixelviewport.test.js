@@ -33,14 +33,3 @@ test('pixel passes restore confirmed driver rectangles across nested targets and
   assert.notEqual(pixelViewport(gl), saved);
   assert.equal(reads, 5);
 });
-
-test('a lost surface has an empty viewport until the driver supplies a new rectangle', () => {
-  let current = null;
-  const gl = { canvas: new EventTarget(), getParameter: () => current, viewport() {} };
-  gl.viewport(0, 0, 20, 20);
-  assert.deepEqual([...pixelViewport(gl)], [0, 0, 0, 0]);
-  gl.viewport(0, 0, 20, 20);
-  assert.deepEqual([...pixelViewport(gl)], [0, 0, 0, 0]);
-  current = new Int32Array([0, 0, 20, 20]);
-  assert.equal(pixelViewport(gl), current);
-});

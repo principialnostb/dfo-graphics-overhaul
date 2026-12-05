@@ -92,7 +92,7 @@ const drawable = (p) => !!(p && p.positions && p.indices);
  * bone its skin names (a missing bone - ref null - takes none); a rigid piece takes its PLACEMENT.
  *
  */
-export function skinLayout(pieces, posedRows = null, fittedSources = null) {
+export function skinLayout(pieces, posedRows = null) {
   let next = 1;
   let most = 1;
   const rows = [];
@@ -106,7 +106,7 @@ export function skinLayout(pieces, posedRows = null, fittedSources = null) {
         influenceStride: 0, infW: Float32Array.of(1), infE: Int32Array.of(0), postE: Int32Array.of(0),
         corner0: 0, sub: null, gen: -1 });
     } else if (p.kind === 'skinned') {
-      const batch = fittedSources?.get(p)?.batch ?? p.batch;
+      const batch = p.batch;
       const skin = batch && batch.skin;
       if (!skin || !batch.positions) return { ok: /** @type {const} */ (false), reason: `${p.slot}: a skinned piece with no skin to blend` };
       const n = batch.positions.length / 3;
@@ -227,8 +227,7 @@ export function skinLayout(pieces, posedRows = null, fittedSources = null) {
         boneEntry,
         pos,
         nrm,
-        batch: p.batch,
-        fittedSource: fittedSources?.get(p),
+        batch,
         clothPositionsOnly: !!p.clothPhysics,
         influenceStride: k8,
         infE,
@@ -251,7 +250,6 @@ export function skinLayout(pieces, posedRows = null, fittedSources = null) {
       const entry = next++;
       const row = {
         piece: p,
-        fittedSource: fittedSources?.get(p),
         kind: 'rigid',
         n,
         entry,
@@ -304,12 +302,11 @@ function mixedFaceNormals(normals, indices) {
 
 /** A morph combines nonlinear vertex edits with ordinary bone placements and uniformly
  * fitted plates. Keep the former in posed rows, using the plate's final fit on its palette entry. */
-export function morphSkinLayout(arm, fittedSources = null) {
+export function morphSkinLayout(arm) {
   const legSlots = new Set((arm.legWear ?? []).filter(p => p.legWear === 'trousers' || p.legWear === 'thighPlate').map(p => p.slot));
   const posed = new Set();
   const fits = new Map();
   for (const p of arm.pieces) {
-    if (fittedSources?.has(p) && !p.clothPhysics && !arm.wolfPeltMotion?.moving.has(p)) continue;
     if (p.clothPhysics || arm.wolfPeltMotion?.moving.has(p) || legSlots.has(p.slot) ||
         isMorphedBodySlot(p.slot) || p.bodyClearance || (p.morphSlot && !p.rigidBodySources)) {
       posed.add(p);
@@ -317,14 +314,14 @@ export function morphSkinLayout(arm, fittedSources = null) {
       fits.set(p, { scale: 1, shift: [0, 0, 0] });
     }
   }
-  let layout = skinLayout(arm.pieces, posed, fittedSources);
+  let layout = skinLayout(arm.pieces, posed);
   if (!layout.ok) return layout;
   // An untouched vertex uses the shared identity post. A correction on the
   // piece's own post would miss it, so this unusual plate streams its exact vertices.
   for (const r of layout.rows) {
     if ('untouched' in r && r.untouched && fits.delete(r.piece)) posed.add(r.piece);
   }
-  if (layout.rows.some(r => r.kind !== 'posed' && posed.has(r.piece))) layout = skinLayout(arm.pieces, posed, fittedSources);
+  if (layout.rows.some(r => r.kind !== 'posed' && posed.has(r.piece))) layout = skinLayout(arm.pieces, posed);
   if (!layout.ok) return layout;
   for (const row of layout.rows) {
     const p = row.piece;
@@ -339,7 +336,7 @@ export function morphSkinLayout(arm, fittedSources = null) {
       fitSources: p.rigidBodySources, clearance: p.bodyClearance, morphSlot: p.morphSlot, cloth: p.clothPhysics,
     });
   }
-  return Object.assign(layout, { morph: { posed, fits, fittedSources, legWear: arm.legWear } });
+  return Object.assign(layout, { morph: { posed, fits, legWear: arm.legWear } });
 }
 
 /**
@@ -353,8 +350,7 @@ function syncRigidRow(r) {
   const gen = p.sourceGen | 0;
   if (r.gen === gen) return false;
   r.gen = gen;
-  const source = r.fittedSource ?? p;
-  const src = source.source,
+  const src = p.source,
     pos = r.pos;
   const o = p.boneOffset;
   const ox = o ? o[0] : 0,
@@ -369,8 +365,8 @@ function syncRigidRow(r) {
   }
   r.boxes = r.n ? [paletteBox(r.entry, box)] : [];
   const sn =
-    p.normals && p.normals.length === pos.length && source.sourceNormals && source.sourceNormals.length === pos.length
-      ? source.sourceNormals
+    p.normals && p.normals.length === pos.length && p.sourceNormals && p.sourceNormals.length === pos.length
+      ? p.sourceNormals
       : null;
   if (!sn) r.nrm = null;
   else {
@@ -495,14 +491,13 @@ function indexSkinRows(rows, corners, floats) {
 function syncSkinnedSource(r) {
   // The skinned row's positions and normals are the batch's arrays. A
   // cloth step mutates them in place, so rewrite only that row's stream.
-  const batch = r.fittedSource?.batch ?? r.piece.batch;
-  r.pos = batch.positions;
+  r.pos = r.piece.batch.positions;
   r.nrm =
     r.piece.normals &&
     r.piece.normals.length === r.pos.length &&
-    batch.normals &&
-    batch.normals.length === r.pos.length
-      ? batch.normals
+    r.piece.batch.normals &&
+    r.piece.batch.normals.length === r.pos.length
+      ? r.piece.batch.normals
       : null;
 }
 

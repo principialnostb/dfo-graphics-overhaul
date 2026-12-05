@@ -38,8 +38,8 @@
   {
     "name": "GRAIN1-the-chain-is-built-before-the-layers-are-uploaded-so-the-distance-goes-to-an-empty-texture",
     "file": "src/render/renderer.js",
-    "old": "    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA, w, h, layers.length, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);",
-    "new": "    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA, w, h, layers.length, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);\n    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);",
+    "old": "    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA, w, h, layers.length + Number(addSoil), 0, gl.RGBA, gl.UNSIGNED_BYTE, null);",
+    "new": "    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA, w, h, layers.length + Number(addSoil), 0, gl.RGBA, gl.UNSIGNED_BYTE, null);\n    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);",
     "tests": [
       "test/render/grain1_terrainmip.test.js"
     ]
@@ -241,8 +241,8 @@
   {
     "name": "AUDIT-GRAIN-the-water-takes-its-derivatives-after-the-discards",
     "file": "src/render/waterSurface.js",
-    "old": "    vec2 wgx = dFdx(unwrapped), wgy = dFdy(unwrapped);\n    ivec2 cell",
-    "new": "    ivec2 cell",
+    "old": "    vec2 wgx = dFdx(unwrapped), wgy = dFdy(unwrapped);\n    if (vPond > 0.5 && uPondBlock > 1.0) {",
+    "new": "    if (vPond > 0.5 && uPondBlock > 1.0) {",
     "tests": [
       "test/world/terrain/water.test.js",
       "test/render/grain1_terrainmip.test.js"

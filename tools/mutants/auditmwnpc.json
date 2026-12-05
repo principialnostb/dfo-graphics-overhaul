@@ -157,7 +157,7 @@
   {
     "name": "AUDITMWNPC-C4-resident-as-spawn",
     "file": "src/scenes/world.js",
-    "old": "const a = person.living?.res ? residentWalkerActor(person, batch.origin) : folkActor(",
+    "old": "const a = person.living?.res ? residentWalkerActor(person, batch.origin, pipeline.flatsFile?.()) : folkActor(",
     "new": "const a = person.living?.res ? folkActor(person, batch.origin, p.population.race) : folkActor(",
     "tests": [
       "test/characters/mwnpc7_folk.test.js"
@@ -275,8 +275,8 @@
   {
     "name": "AUDITMWNPC-D6-creature-walk-unordered",
     "file": "src/combat/fpArm.js",
-    "old": "    const esmNames = esmLoadOrder((await d.storedMorrowindNames()).filter((n) => /\\.esm$/i.test(n)));   // AUDIT MW-NPC D6",
-    "new": "    const esmNames = (await d.storedMorrowindNames()).filter((n) => /\\.esm$/i.test(n));   // AUDIT MW-NPC D6",
+    "old": "    const esmNames = await morrowindRecordLoadOrder(d);   // AUDIT MW-NPC D6",
+    "new": "    const esmNames = (await d.storedMorrowindNames()).filter(n => /\\.esm$/i.test(n));   // AUDIT MW-NPC D6",
     "tests": [
       "test/characters/mwnpc_audit.test.js"
     ]

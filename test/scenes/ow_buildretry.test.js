@@ -215,4 +215,3 @@ test('concurrent ARENA2 reads open one database connection, including recovery f
     else delete globalThis.indexedDB;
   }
 });
-

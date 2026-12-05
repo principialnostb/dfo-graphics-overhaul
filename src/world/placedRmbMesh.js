@@ -304,4 +304,3 @@ export async function buildPlacedRmbProp(archive, material, id, spec, archives) 
   }
   return { mesh: indexPlacedCorners(mesh), paint };
 }
-

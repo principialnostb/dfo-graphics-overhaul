@@ -41,7 +41,8 @@ function fileIdentity(path) {
   let s;
   try {
     s = statSync(path, { bigint: true, throwIfNoEntry: false });
-  } catch { return undefined; } // No reliable stamp for this input; the normal reader decides availability.
+  }
+  catch { return undefined; } // No reliable stamp for this input; the normal reader decides availability.
   if (!s) return null;
   if (!s.ino || !s.ctimeNs) return undefined;
   return [s.dev, s.ino, s.mode, s.size, s.mtimeNs, s.ctimeNs].join('/');

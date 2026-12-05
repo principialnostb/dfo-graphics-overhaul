@@ -38,7 +38,7 @@ export function rosterActor(
     dead = 0,
     scale = 1,
     drawn = true,
-    enemy = undefined,
+    enemy,
   },
 ) {
   const a = (rec._mwActor ??= {

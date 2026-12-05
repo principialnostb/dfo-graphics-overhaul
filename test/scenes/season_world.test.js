@@ -5,12 +5,12 @@
 // the world's bindings by name: the pass's notices, the tremor felt, a fissure built where the law puts it, breathing and
 // humming, its camp stood and shared, cleared and quiet, the Colossus and its Maul once a day, the gate given way to,
 // the map's cards and the rock's clearings; the held map's brass cog; and the world host's wiring. tools/mutants/storefront.json.
+import { fileURLToPath } from 'node:url';
 import '../modsOff.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
 import {

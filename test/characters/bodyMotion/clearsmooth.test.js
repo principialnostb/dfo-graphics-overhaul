@@ -14,7 +14,7 @@ import { buildSkeleton, poseSkeleton, skeletonSpaceMatrices, GRAPH_ROOT } from '
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const sk = buildSkeleton(parseNif(readFileSync(join(ROOT, 'vendor/weapon-sheathing/Data Files/Animations/xbase_anim_female/xbase_anim_sh.nif'))));
-const tracks = extractTracks(parseNif(readFileSync(join(ROOT, 'Mods/Animations/OpenMW Dynamic Animations/animations/xbase_anim_female/zIdle;.kf'))));
+const tracks = extractTracks(parseNif(readFileSync(join(process.env.DFO_TEST_MODS ?? join(ROOT, 'Mods'), 'Animations/OpenMW Dynamic Animations/animations/xbase_anim_female/zIdle;.kf'))));
 const sm = (s, pose, root, refs) => skeletonSpaceMatrices(s, pose, root, refs);
 
 test('CLEAR-SMOOTH: standing in the woman\'s idle, the clearance\'s turn moves smoothly frame to frame - no leap between two ways out (mutant: the grid\'s step, no hold)', () => {

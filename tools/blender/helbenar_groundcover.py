@@ -99,4 +99,3 @@ for name in FORMS:
 payload = {"tiles":textures(), "models":models}
 (DEST/"groundcover.json").write_text(json.dumps(payload,separators=(",",":"))+"\n")
 print("Groundcover triangles per form", [[m["triangles"] for m in v[0]] for v in models])
-

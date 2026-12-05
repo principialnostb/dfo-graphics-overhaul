@@ -78,11 +78,10 @@ function readTiles(r, frame) {
 
 const scopes = new WeakMap();
 export function withFixtureDepth(r, draw) {
-  // In the main exterior pass the world depth test already hides covered flames.
-  // Reading those depths back here serializes the CPU and GPU mid-frame.
-  if (r._worldFixtureDestination) return draw();
   const frame = r._air?.frame;
   if (!frame?.depth || frame.fbo !== r._frameFbo || r._panelSaved || r._rwOutside || scopes.has(r)) return draw();
+  // The main world target already depth-tests fixtures against this buffer.
+  if (!r._studioDepth && r._worldFixtureDestination?.framebuffer === frame.fbo) return draw();
   scopes.set(r, { frame, count: 0, tiles: null });
   try { return draw(); } finally { scopes.delete(r); }
 }
