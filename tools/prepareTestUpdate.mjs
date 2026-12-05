@@ -15,7 +15,10 @@ const { PART_SIZE, packPartName } = require('../app/lib/testBuildUpdates.cjs');
 const baseVersion = '13.11.0';
 const root = resolve(import.meta.dirname, '..');
 const publicBuild = process.env.DFO_TEST_PUBLIC === '1';
-const repository = publicBuild ? 'principialnostb/daggerfall-js-source' : 'principialnostb/dfo-13-11-test-releases';
+const { publicUpdateSources } = require('../app/lib/publicUpdateSource.cjs');
+const publicRepository = process.env.DFO_TEST_RELEASE_REPOSITORY ?? publicUpdateSources.legacy;
+if (publicBuild && !Object.values(publicUpdateSources).includes(publicRepository)) throw new Error('Unsupported public release repository');
+const repository = publicBuild ? publicRepository : 'principialnostb/dfo-13-11-test-releases';
 function seedFiles(tree, prefix = '') {
   return Object.entries(tree).flatMap(([name, entry]) => {
     const path = prefix + name;

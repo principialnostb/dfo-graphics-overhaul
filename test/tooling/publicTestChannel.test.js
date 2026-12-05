@@ -38,6 +38,33 @@ test('public updates stay available while revocation blocks private access', asy
   await assert.rejects(auth.authorizeUpdate(), /Activate/);
 });
 
+test('standalone updates use standalone assets and keep the original patch notes', async (t) => {
+  const original = 'https://github.com/principialnostb/daggerfall-js-source/releases/download';
+  const repo = 'principialnostb/dfo-graphics-overhaul';
+  const downloads = 'https://github.com/' + repo + '/releases/download';
+  const api = 'https://api.github.com/repos/' + repo + '/releases';
+  const tag = 'dfo-0412-v13.12.2';
+  const setup = '/DFO-04.12-Setup.exe';
+  const releases = [{ tag_name: tag, assets: [{ id: 8, name: setup.slice(1), browser_download_url: downloads + '/' + tag + setup }] }];
+  const archived = [{ tag_name: tag, assets: [{ id: 7, name: setup.slice(1), browser_download_url: original + '/' + tag + setup }] },
+    { tag_name: 'dfo-1311-v13.11.58', assets: [] }];
+  const auth = channel.publicTestChannel({
+    userData: profile(t), safeStorage: { isEncryptionAvailable: () => false }, updateSource: 'standalone',
+    net: { fetch: async (url) => {
+      if (url === api + '?per_page=100') return Response.json(releases);
+      if (url.startsWith('https://raw.githubusercontent.com/' + repo + '/d206aaf4')) return Response.json(archived);
+      if (url === downloads + '/' + tag + setup) return new Response('setup');
+      throw new Error('Unexpected URL ' + url);
+    } },
+  });
+  const found = await (await auth.releases()).json();
+  assert.deepEqual(found, releases);
+  assert.deepEqual(await auth.releaseHistory(found), [releases[0], archived[1]]);
+  assert.equal(await auth.setupLink(), downloads + '/' + tag + setup);
+  assert.equal(await (await auth.asset(api + '/assets/8')).text(), 'setup');
+  assert.throws(() => auth.asset(api + '/assets/7'), /Asset unavailable/);
+});
+
 test('EMC download checks its digest before exposing a package on disk', async (t) => {
   const root = profile(t);
   const contents = Buffer.from('model');

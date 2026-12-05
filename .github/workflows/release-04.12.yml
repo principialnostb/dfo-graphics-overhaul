@@ -1,24 +1,22 @@
-name: 04.12 client
+name: DFO Graphics Overhaul release
 
 on:
   workflow_dispatch:
-  push:
-    branches: [04.12-build]
-    paths-ignore: ['test-channel/04.12-releases.json']
 
 permissions:
   contents: write
 
 concurrency:
-  group: dfo-04-12-client-${{ github.ref_name }}
+  group: dfo-graphics-overhaul-release
   cancel-in-progress: false
 
 jobs:
   release:
-    if: github.event.created == false && github.repository == 'principialnostb/daggerfall-js-source'
+    if: github.repository == 'principialnostb/dfo-graphics-overhaul' && github.ref == 'refs/heads/main'
     runs-on: windows-latest
     env:
-      RELEASE_REPO: principialnostb/daggerfall-js-source
+      RELEASE_REPO: ${{ github.repository }}
+      DFO_TEST_RELEASE_REPOSITORY: ${{ github.repository }}
       DFO_TEST_PUBLIC: 1
       DFO_TEST_GITHUB_CLIENT_ID: ${{ vars.DFO_TEST_GITHUB_CLIENT_ID }}
       DFO_TEST_OUTPUT: app/release/workflow-04.12
@@ -104,13 +102,12 @@ jobs:
         shell: powershell
         env:
           PREVIOUS_TAG: ${{ steps.setup.outputs.setup_tag }}
-        run: ./tools/verifyTestSetupTls.ps1 -Setup "$env:DFO_TEST_OUTPUT/assets/DFO-Test-Build-Setup.exe" -PreviousTag $env:PREVIOUS_TAG
+        run: ./tools/verifyTestSetupTls.ps1 -Setup "$env:DFO_TEST_OUTPUT/assets/DFO-Test-Build-Setup.exe" -PreviousTag $env:PREVIOUS_TAG -Repository $env:RELEASE_REPO
       - name: Verify automatic shell replacement and restart
         if: hashFiles('app/release/workflow-04.12/assets/latest.yml') != ''
         shell: pwsh
         run: node tools/verifyTestShellSwap.mjs "$env:DFO_TEST_OUTPUT/assets"
       - name: Publish the public client
-        if: github.ref_name == '04.12-build'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -138,4 +135,3 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           gh release edit $tag --repo $env:RELEASE_REPO --draft=false --latest=false
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node tools/publishTestChannel.mjs

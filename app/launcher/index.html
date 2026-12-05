@@ -128,6 +128,14 @@
       <section class="opt">
         <h3 class="caps"><i class="icon" data-icon="download"></i>Updates</h3>
         <label class="check"><input id="update-check" type="checkbox"> Check automatically</label>
+        <div id="update-source-row" hidden>
+          <label for="update-source">Update source</label>
+          <select id="update-source">
+            <option value="legacy">Original DFO repository</option>
+            <option value="standalone">DFO Graphics Overhaul</option>
+          </select>
+          <button id="apply-update-source" class="link" type="button" disabled>Apply and restart</button>
+        </div>
         <button class="link" type="button" data-act="reinstall">Reinstall...</button>
       </section>
       <!-- Windows only; the shell shows it (app/lib/launcherState.cjs graphicsView) -->
