@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const { createHash, randomBytes } = require('node:crypto');
-const { testApi, testRelease } = require('./testBuildUpdates.cjs');
+const { testApi, testRelease, testGameAssets } = require('./testBuildUpdates.cjs');
+const { publicUpdateSource, publicUpdateSources } = require('./publicUpdateSource.cjs');
 const { ASSET_NAME, FACE_ASSET_NAME, MAX_PACK, temporaryUrl, encodeOffer } = require('./emcReleasePack.cjs');
 
 const repository = 'principialnostb/daggerfall-js-source';
@@ -34,8 +35,10 @@ function githubCredential() {
   });
 }
 
-function publicTestChannel({ userData, net, safeStorage, copy, emc, clientId, openBrowser, fetchAsset = net.fetch.bind(net), requireFaces = false }) {
-  const api = testApi(repository);
+function publicTestChannel({ userData, net, safeStorage, copy, emc, clientId, openBrowser, fetchAsset = net.fetch.bind(net), requireFaces = false, updateSource }) {
+  const source = publicUpdateSource(updateSource);
+  const releaseRepository = publicUpdateSources[source];
+  const api = testApi(releaseRepository);
   const inviteFile = path.join(userData, 'test-invite-public.dpapi');
   const adminFile = path.join(userData, 'test-admin-public');
   const vaultFile = path.join(userData, 'test-invites.dpapi');
@@ -45,7 +48,7 @@ function publicTestChannel({ userData, net, safeStorage, copy, emc, clientId, op
   let identityEpoch = 0;
   let publishedAssets = new Map();
   const emcNames = requireFaces ? { base: ASSET_NAME, faces: FACE_ASSET_NAME } : { base: ASSET_NAME };
-  const downloadPrefix = 'https://github.com/' + repository + '/releases/download/';
+  const downloadPrefix = 'https://github.com/' + releaseRepository + '/releases/download/';
 
   function gh(route, token, init = {}) {
     return net.fetch('https://api.github.com' + route, {
@@ -61,7 +64,8 @@ function publicTestChannel({ userData, net, safeStorage, copy, emc, clientId, op
   }
 
   // The static index avoids the API rate limit for game and shell updates.
-  const indexUrl = 'https://raw.githubusercontent.com/' + repository + '/04.12-build/test-channel/04.12-releases.json';
+  const indexRef = source === 'legacy' ? '04.12-build' : 'main';
+  const indexUrl = 'https://raw.githubusercontent.com/' + releaseRepository + '/' + indexRef + '/test-channel/04.12-releases.json';
   let lastIndex;
   let indexRequest;
   async function readStaticIndex() {
@@ -90,7 +94,10 @@ function publicTestChannel({ userData, net, safeStorage, copy, emc, clientId, op
     options?.signal?.throwIfAborted();
     const rows = await staticIndex();
     options?.signal?.throwIfAborted();
-    if (rows) return Response.json(rows);
+    if (rows && source === 'legacy') return Response.json(rows);
+    const release = testRelease(rows);
+    if (testGameAssets(release, releaseRepository) && release.assets.every((asset) =>
+      asset.browser_download_url?.startsWith(downloadPrefix))) return Response.json(rows);
     return net.fetch(api + '?per_page=100', options);
   }
 
@@ -342,8 +349,14 @@ function publicTestChannel({ userData, net, safeStorage, copy, emc, clientId, op
   }
 
   return {
-    action, authorizeUpdate, installDeveloperEmc, repository, page: 'https://github.com/' + repository + '/releases',
+    action, authorizeUpdate, installDeveloperEmc, repository: releaseRepository, page: 'https://github.com/' + releaseRepository + '/releases',
     staticIndex,
+    async releaseHistory(releases) {
+      if (source === 'legacy' || !Array.isArray(releases)) return releases;
+      const current = new Set(releases.map((release) => release.tag_name));
+      const archived = await staticIndex();
+      return [...releases, ...(archived ?? []).filter((release) => !current.has(release.tag_name))];
+    },
     async releases(options) {
       const response = await releaseIndex(options);
       if (response.ok) {

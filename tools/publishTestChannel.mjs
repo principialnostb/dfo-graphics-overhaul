@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 
 import { launcherIndex } from './launcherIndex.mjs';
 
-const repository = 'principialnostb/daggerfall-js-source';
-const branch = '04.12-build';
+const repository = process.env.RELEASE_REPO ?? 'principialnostb/daggerfall-js-source';
+const branch = repository === 'principialnostb/dfo-graphics-overhaul' ? 'main' : '04.12-build';
 const endpoint = 'repos/' + repository;
 const path = endpoint + '/contents/test-channel/04.12-releases.json';
 const api = (args, input) => JSON.parse(execFileSync('gh', ['api', ...args], { encoding: 'utf8', input, maxBuffer: 16 * 1024 * 1024 }));

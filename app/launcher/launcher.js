@@ -261,6 +261,12 @@
     const check = $('update-check');
     check.disabled = !!v.options.requireCurrent;
     if (check.checked !== v.options.checkOnLaunch) check.checked = v.options.checkOnLaunch;
+    const updateSource = $('update-source');
+    $('update-source-row').hidden = !v.updateSource;
+    if (updateSource.dataset.current !== v.updateSource) updateSource.value = v.updateSource ?? '';
+    updateSource.dataset.current = v.updateSource ?? '';
+    updateSource.disabled = !v.canChangeUpdateSource;
+    $('apply-update-source').disabled = updateSource.disabled || updateSource.value === v.updateSource;
     // GPU-BACKEND-LAUNCHER: the Graphics option - the box is the backend the next start uses
     const g = v.options.graphics;
     $('graphics').hidden = !g;
@@ -362,6 +368,10 @@
     document.querySelector('[data-act="private-join"]').click();
   });
   $('update-check').addEventListener('change', (e) => bridge.act('set-update-check', e.target.checked));
+  $('update-source').addEventListener('change', (e) => {
+    $('apply-update-source').disabled = e.target.value === e.target.dataset.current;
+  });
+  $('apply-update-source').addEventListener('click', () => bridge.act('set-update-source', $('update-source').value));
   $('backend-vulkan').addEventListener('change', (e) => bridge.act('set-backend', e.target.checked ? 'vulkan' : 'default'));
   bridge.onView(render);
 })();

@@ -13,6 +13,17 @@ using System.Web.Script.Serialization;
 
 internal static class TestUpdateSetup
 {
+    private const string GitHubReleases = "https://api.github.com/repos/";
+    private const string OriginalRepository = "principialnostb/daggerfall-js-source";
+    private const string StandaloneRepository = "principialnostb/dfo-graphics-overhaul";
+
+    private static string PublicReleaseApi(string source)
+    {
+        if (source != "public:" + OriginalRepository && source != "public:" + StandaloneRepository)
+            throw new IOException("Unexpected public release repository.");
+        return GitHubReleases + source.Substring(7) + "/releases";
+    }
+
     static TestUpdateSetup()
     {
         // The standalone .NET Framework executable can otherwise negotiate legacy TLS.
@@ -76,7 +87,10 @@ internal static class TestUpdateSetup
                 if (String.IsNullOrEmpty(token))
                 {
                     target = item.browser_download_url;
-                    if (!target.StartsWith("https://github.com/principialnostb/daggerfall-js-source/releases/download/", StringComparison.Ordinal))
+                    if (release != PublicReleaseApi("public:" + OriginalRepository) && release != PublicReleaseApi("public:" + StandaloneRepository))
+                        throw new IOException("Unexpected public release repository.");
+                    var prefix = "https://github.com/" + release.Substring(GitHubReleases.Length) + "/download/";
+                    if (target == null || !target.StartsWith(prefix, StringComparison.Ordinal))
                         throw new IOException("Unexpected public release download.");
                 }
                 web.DownloadFile(target, file);
@@ -206,7 +220,7 @@ internal static class TestUpdateSetup
             try
             {
                 status("Preparing the launcher…");
-                var api = "https://api.github.com/repos/principialnostb/daggerfall-js-source/releases";
+                var api = PublicReleaseApi(config[0]);
                 var list = localAssets == null ? ReleaseAssets(api, config[1], null) : null;
                 var installer = Download(api, list, null, config[2], temp.FullName, localAssets);
                 var start = new ProcessStartInfo(installer, "/S") { UseShellExecute = false };
@@ -251,7 +265,7 @@ internal static class TestUpdateSetup
             status("Downloading the launcher…");
             var endpoint = config[0].StartsWith("https://", StringComparison.Ordinal) ? config[0] + "/releases" : "https://api.github.com/repos/" + config[0] + "/releases";
             if (config[0].StartsWith("public:", StringComparison.Ordinal))
-                endpoint = "https://api.github.com/repos/" + config[0].Substring(7) + "/releases";
+                endpoint = PublicReleaseApi(config[0]);
             var assets = localAssets == null ? ReleaseAssets(endpoint, config[1], token) : null;
             var archive = Download(endpoint, assets, token, config[2], stage, localAssets);
             var payload = Path.Combine(stage, "client");

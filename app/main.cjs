@@ -437,7 +437,9 @@ async function serveLauncherFile(parts) {
     const png = (await launcherPointerFiles()).get(parts[0]);
     return png ? new Response(png, { headers: { 'Content-Type': 'image/png' } }) : new Response('not found', { status: 404 });
   }
-  if (TEST_CONFIG?.public && gameStore?.active() && gameStore.resolve('desktop-launcher/index.html')) {
+  const gameLauncherReady = !TEST_CONFIG?.launcherFromShellThrough
+    || isNewerRelease(TEST_CONFIG.launcherFromShellThrough, 'app-v' + gameStore?.version());
+  if (TEST_CONFIG?.public && gameLauncherReady && gameStore?.active() && gameStore.resolve('desktop-launcher/index.html')) {
     const names = parts.length ? parts : ['index.html'];
     if (names.some((name) => !/^[a-zA-Z0-9_.-]+$/.test(name) || name === '.' || name === '..')) {
       return new Response('forbidden', { status: 403 });
@@ -566,10 +568,13 @@ function handleDagger(req) {
 // and its answer is kept in news.json, so the panel is never empty while
 // the next one is asked for, or when GitHub does not answer.
 const TEST_EMC = TEST_CONFIG ? require('./lib/emcReleasePack.cjs').emcStore(path.join(app.getPath('userData'), 'EMC'), net, { requireFaces: true, onProgress: emcProgressChanged }) : null;
+const { publicUpdateSource, publicUpdateSources } = require('./lib/publicUpdateSource.cjs');
+const UPDATE_SOURCE = publicUpdateSource(loadConfig().publicUpdateSource, TEST_CONFIG?.repository);
 const TEST_ACCESS = TEST_CONFIG
   ? require('./lib/publicTestChannel.cjs').publicTestChannel({
     userData: app.getPath('userData'), net, safeStorage, emc: TEST_EMC, fetchAsset: globalThis.fetch, requireFaces: true,
     clientId: TEST_CONFIG.clientId, openBrowser: (url) => shell.openExternal(url),
+    updateSource: UPDATE_SOURCE,
     copy: (value) => require('electron').clipboard.writeText(value),
   })
   : null;
@@ -807,7 +812,8 @@ async function fetchNews() {
     const options = { headers: { 'User-Agent': 'daggerfall-js-app', Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(10000) };
     const res = await (TEST_RELEASES ? TEST_RELEASES.releases(options) : net.fetch(RELEASES_LIST_API, options));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    publishReleaseNews(await res.json());
+    const releases = await res.json();
+    publishReleaseNews(await (TEST_RELEASES?.releaseHistory?.(releases) ?? releases));
   } catch { launcherDispatch({ type: 'news-failed' }); }
 }
 
@@ -1138,7 +1144,7 @@ async function fetchLatestRelease() {
     if (!res.ok) return null;
     const data = await res.json();
     access?.throwIfAborted();
-    if (TEST_ACCESS) publishReleaseNews(data);
+    if (TEST_ACCESS) publishReleaseNews(await (TEST_RELEASES?.releaseHistory?.(data) ?? data));
     const json = TEST_RELEASES ? testRelease(data) : data;
     const tag = typeof json?.tag_name === 'string' ? json.tag_name : null;
     const url = typeof json?.html_url === 'string' && /^https:\/\/github\.com\//.test(json.html_url)
@@ -1959,7 +1965,11 @@ function renderLauncher() {
       view.progress = null;
       view.statusActions = [];
     }
-    w.webContents.send('launcher:view', { ...view, emcProgress, waitingForUpdate, testPlayGate: waitingForUpdate && testSession ? null : testPlayGate });
+    w.webContents.send('launcher:view', {
+      ...view, emcProgress, waitingForUpdate, testPlayGate: waitingForUpdate && testSession ? null : testPlayGate,
+      updateSource: TEST_CONFIG?.public ? UPDATE_SOURCE : null,
+      canChangeUpdateSource: !launcher.installing && !launcher.state.launch && !updateReady?.swap,
+    });
   }
 }
 
@@ -2409,6 +2419,14 @@ ipcMain.on('launcher:act', async (e, msg) => {
       }
       break;
     case 'set-update-check': if (!TEST_ACCESS) setCheckOnLaunch(arg === true); break;
+    case 'set-update-source':
+      if (!TEST_CONFIG?.public || typeof arg !== 'string' || !Object.hasOwn(publicUpdateSources, arg)
+        || arg === UPDATE_SOURCE || launcher.installing || st.launch || updateReady?.swap) break;
+      saveConfig({ ...loadConfig(), publicUpdateSource: arg });
+      if (loadConfig().publicUpdateSource !== arg) break;
+      app.relaunch({ args: restartArgs(process.argv) });
+      app.quit();
+      break;
     case 'reinstall': if (!PINNED_TEST_BUILD) await reinstallFromLauncher(); break;
     case 'set-backend': setBackendFromLauncher(arg); break;
     case 'restart': restartFromLauncher(); break;

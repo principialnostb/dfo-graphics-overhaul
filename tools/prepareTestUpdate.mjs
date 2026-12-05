@@ -15,7 +15,10 @@ const { PART_SIZE, packPartName } = require('../app/lib/testBuildUpdates.cjs');
 const baseVersion = '13.11.0';
 const root = resolve(import.meta.dirname, '..');
 const publicBuild = process.env.DFO_TEST_PUBLIC === '1';
-const repository = publicBuild ? 'principialnostb/daggerfall-js-source' : 'principialnostb/dfo-13-11-test-releases';
+const { publicUpdateSources } = require('../app/lib/publicUpdateSource.cjs');
+const publicRepository = process.env.DFO_TEST_RELEASE_REPOSITORY ?? publicUpdateSources.standalone;
+if (publicBuild && !Object.values(publicUpdateSources).includes(publicRepository)) throw new Error('Unsupported public release repository');
+const repository = publicBuild ? publicRepository : 'principialnostb/dfo-13-11-test-releases';
 function seedFiles(tree, prefix = '') {
   return Object.entries(tree).flatMap(([name, entry]) => {
     const path = prefix + name;
@@ -58,7 +61,7 @@ function checkReleaseFiles(files) {
   if (matches.length) throw new Error('Local game data in release input: ' + matches.slice(0, 10).join(', '));
 }
 
-function stageShell(build, shellRoot) {
+function stageShell(build, shellRoot, launcherFromShellThrough) {
   for (const name of ['main.cjs', 'lib', 'launcher', 'launcherPreload.cjs', 'preload.cjs', 'private']) {
     cpSync(join(build, name), join(shellRoot, name), { recursive: true });
   }
@@ -71,7 +74,7 @@ function stageShell(build, shellRoot) {
   }
   const pkg = JSON.parse(readFileSync(join(build, 'package.json'), 'utf8'));
   writeFileSync(join(shellRoot, 'package.json'), JSON.stringify({ ...pkg, version: baseVersion }));
-  writeFileSync(join(shellRoot, 'test-update-build.json'), JSON.stringify({ repository, ...(publicBuild ? { public: true, clientId: process.env.DFO_TEST_GITHUB_CLIENT_ID } : {}) }));
+  writeFileSync(join(shellRoot, 'test-update-build.json'), JSON.stringify({ repository, ...(publicBuild ? { public: true, clientId: process.env.DFO_TEST_GITHUB_CLIENT_ID, launcherFromShellThrough } : {}) }));
   return shellId(shellRoot);
 }
 
@@ -263,6 +266,33 @@ async function packOnly(buildPath, outputPath, version, previousPath) {
   cpSync(join(work, GAME_FILES.manifest), join(output, GAME_FILES.manifest));
 }
 
+async function launcherOnly(buildPath, outputPath, version, previousPath) {
+  if (!publicBuild || repository !== publicUpdateSources.standalone || version !== '13.12.3') {
+    throw new Error('Expected the standalone 13.12.3 transition');
+  }
+  const build = resolve(buildPath);
+  const output = resolve(outputPath);
+  const previous = parseManifestFile(readFileSync(join(previousPath, GAME_FILES.manifest)), { version: '13.12.2' });
+  const pack = join(previousPath, packPartName(0));
+  if (previous.pack.size !== statSync(pack).size || previous.pack.size > PART_SIZE
+    || await digest(pack) !== '1ba214c5ff1efb20295f455482a030e62c9cd6bc271d5c4f284b1c1c02945d59') {
+    throw new Error('The previous game pack differs from the published 13.12.2 pack');
+  }
+  mkdirSync(output);
+  const work = mkdtempSync(join(resolve(output, '..'), 'launcher-'));
+  const { buildTestShell } = await import('./buildTestShell.mjs');
+  const shell = await buildTestShell({ build, work, output, version, gameSeed, require,
+    stageShell: (stage, projectDir) => stageShell(stage, projectDir, version) });
+  const next = gzipSync(Buffer.from(JSON.stringify({ ...previous, version, shell })));
+  const verified = parseManifestFile(next, { version });
+  if (verified.shell === previous.shell || JSON.stringify(verified.files) !== JSON.stringify(previous.files)
+    || JSON.stringify(verified.pack) !== JSON.stringify(previous.pack)) throw new Error('The bridge must only replace the shell');
+  cpSync(pack, join(output, packPartName(0)));
+  writeFileSync(join(output, GAME_FILES.manifest), next);
+  console.log('Reused all ' + previous.files.length + ' published game files from ' + previous.version);
+}
+
 const [first, ...args] = process.argv.slice(2);
-if (first === '--game-only') await packOnly(...args);
+if (first === '--launcher-only') await launcherOnly(...args);
+else if (first === '--game-only') await packOnly(...args);
 else await prepare(first, ...args);
