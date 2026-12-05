@@ -136,6 +136,15 @@ test('DA8: the notes a player reads are the patch notes - never the list of pull
   assert.equal(L.playerNotes(body), '# Patch Notes: The Sea\n\n- Boats.');
   assert.equal(L.playerNotes('Fixes and improvements.\n\n**Full Changelog**: https://y'), 'Fixes and improvements.');
   assert.equal(L.playerNotes(null), '');
+  const installerNotes = [
+    'New models.',
+    '<details><summary>Windows installer</summary>',
+    '[Download the Windows installer](https://example.com/setup.exe)',
+    '<!-- setup-tag: dfo-0412-v13.12.1 -->',
+    '</details>',
+  ].join('\r\n');
+  assert.equal(L.playerNotes(installerNotes), 'New models.');
+  assert.equal(L.playerNotes('New models.\n\n<!-- setup-tag: dfo-0412-v13.12.1 -->'), 'New models.');
 });
 
 test('DA8: the page - its own files only, no inline code, every word as text, the brand\'s own colours and faces', () => {

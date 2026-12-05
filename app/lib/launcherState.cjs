@@ -447,7 +447,11 @@ const GENERATED_RE = /^(##\s*What['’]s Changed\b|\*\*Full Changelog\*\*|##\s*N
 function playerNotes(body) {
   const text = String(body ?? '').replace(/\r\n/g, '\n');
   const cut = text.search(GENERATED_RE);
-  return (cut < 0 ? text : text.slice(0, cut)).trim();
+  return (cut < 0 ? text : text.slice(0, cut))
+    .replace(/<details\b[^>]*>\s*<summary\b[^>]*>\s*(?:Windows installer|Download (?:the Windows installer|setup))\s*<\/summary>[\s\S]*?<\/details>/gi, '')
+    .replace(/^[ \t]*<!--\s*setup-tag:[^\n]*-->[ \t]*$/gim, '')
+    .replace(/^[ \t]*(?:\[Download (?:the Windows installer|setup)\]\([^\n]*\)|Test build from [a-f0-9]{7,})[ \t]*$/gim, '')
+    .trim();
 }
 
 /** A release body that says nothing more than "fixes and improvements". */
