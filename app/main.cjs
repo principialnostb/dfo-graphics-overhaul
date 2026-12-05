@@ -437,7 +437,9 @@ async function serveLauncherFile(parts) {
     const png = (await launcherPointerFiles()).get(parts[0]);
     return png ? new Response(png, { headers: { 'Content-Type': 'image/png' } }) : new Response('not found', { status: 404 });
   }
-  if (TEST_CONFIG?.public && gameStore?.active() && gameStore.resolve('desktop-launcher/index.html')) {
+  const gameLauncherReady = !TEST_CONFIG?.launcherFromShellThrough
+    || isNewerRelease(TEST_CONFIG.launcherFromShellThrough, 'app-v' + gameStore?.version());
+  if (TEST_CONFIG?.public && gameLauncherReady && gameStore?.active() && gameStore.resolve('desktop-launcher/index.html')) {
     const names = parts.length ? parts : ['index.html'];
     if (names.some((name) => !/^[a-zA-Z0-9_.-]+$/.test(name) || name === '.' || name === '..')) {
       return new Response('forbidden', { status: 403 });

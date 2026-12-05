@@ -13,6 +13,28 @@ const kit = process.env.DFO_TEST_KIT;
 const release = resolve(process.env.DFO_TEST_OUTPUT ?? 'app/release-13.11-test-medium');
 const stage = join(release, 'stage');
 const dist = join(stage, 'dist');
+async function stageLauncher() {
+  await bundleScript({ entryPoints: ['app/lib/privateHost.mjs'], outfile: join(stage,'private/host.mjs'), bundle: true, format: 'esm', platform: 'node', external: ['miniflare'] });
+  for (const file of ['main.cjs','preload.cjs','launcherPreload.cjs','launcher','lib']) cpSync(join('app',file), join(stage,file), { recursive: true });
+  for (const [source, target] of [['src/ui/menu/menuPad.js','menuPad.js'],['src/ui/plus/gauntletArt.js','gauntletArt.js'],['src/assets/branding/dfo-online.png','dfo-online.png']]) cpSync(source, join(stage,'launcher',target));
+  if (publicBuild) {
+    const page = join(stage, 'launcher/index.html');
+    const html = readFileSync(page, 'utf8');
+    if (!html.includes('<title>DFO Online</title>')) throw new Error('Launcher title missing');
+    writeFileSync(page, html.replace('<title>DFO Online</title>', '<title>DFO Test Build</title>'));
+  }
+  const pkg = JSON.parse(readFileSync('app/package.json','utf8'));
+  writeFileSync(join(stage,'package.json'),JSON.stringify({name:pkg.name,version:pkg.version,main:pkg.main}));
+  writeFileSync(join(stage,'pinned-test-build.json'),JSON.stringify({release:'13.11-test-medium'}));
+  const main = join(stage,'main.cjs');
+  const shell = readFileSync(main,'utf8');
+  if (!shell.includes("'DFO 13.11-test-build'")) throw new Error('Missing isolated profile anchor');
+}
+if (process.argv.includes('--stage-launcher-only')) {
+  if (!publicBuild) throw new Error('Launcher-only staging is for public releases');
+  await stageLauncher();
+  process.exit(0);
+}
 const paperdollPath = process.env.PAPERDOLL_PATH || resolve(root, '../daggerfall-js-source/paperdoll enhanced.dfmod');
 const bundle = publicBuild ? {} : { paperdoll: 'test-build/paperdoll-enhanced.dfmod', paperdollIndex: 'test-build/paperdoll-enhanced.index.json' };
 const paperdollIndex = publicBuild ? null : await indexDfmodBytes(new Uint8Array(readFileSync(paperdollPath)));
@@ -60,22 +82,8 @@ if (paperdollIndex) {
 if (publicBuild) writeFileSync(join(stage, 'public-test-stage'), '13.11\n');
 
 await bundleScript({ entryPoints: ['server/src/index.js'], outfile: join(dist,'private/relay.mjs'), bundle: true, format: 'esm', platform: 'neutral' });
-await bundleScript({ entryPoints: ['app/lib/privateHost.mjs'], outfile: join(stage,'private/host.mjs'), bundle: true, format: 'esm', platform: 'node', external: ['miniflare'] });
-for (const file of ['main.cjs','preload.cjs','launcherPreload.cjs','launcher','lib']) cpSync(join('app',file), join(stage,file), { recursive: true });
-for (const [source, target] of [['src/ui/menu/menuPad.js','menuPad.js'],['src/ui/plus/gauntletArt.js','gauntletArt.js'],['src/assets/branding/dfo-online.png','dfo-online.png']]) cpSync(source, join(stage,'launcher',target));
-if (publicBuild) {
-  const page = join(stage, 'launcher/index.html');
-  const html = readFileSync(page, 'utf8');
-  if (!html.includes('<title>DFO Online</title>')) throw new Error('Launcher title missing');
-  writeFileSync(page, html.replace('<title>DFO Online</title>', '<title>DFO Test Build</title>'));
-  cpSync(join(stage, 'launcher'), join(dist, 'desktop-launcher'), { recursive: true });
-}
-const pkg = JSON.parse(readFileSync('app/package.json','utf8'));
-writeFileSync(join(stage,'package.json'),JSON.stringify({name:pkg.name,version:pkg.version,main:pkg.main}));
-writeFileSync(join(stage,'pinned-test-build.json'),JSON.stringify({release:'13.11-test-medium'}));
-const main = join(stage,'main.cjs');
-const shell = readFileSync(main,'utf8');
-if (!shell.includes("'DFO 13.11-test-build'")) throw new Error('Missing isolated profile anchor');
+await stageLauncher();
+if (publicBuild) cpSync(join(stage, 'launcher'), join(dist, 'desktop-launcher'), { recursive: true });
 if (process.argv.includes('--stage-for-updates')) process.exit(0);
 const saveSeed = process.env.TEST_SAVES_PATH || resolve(root, '../Saves');
 for (const slot of ['SAVE0', 'SAVE2']) {

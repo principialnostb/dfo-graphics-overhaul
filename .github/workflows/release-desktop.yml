@@ -51,11 +51,6 @@ name: release-desktop
 # publishes it in one step. `latest` never names a release that is half
 # there.
 on:
-  push:
-    tags:
-      - 'app-v*'
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       release_tag:

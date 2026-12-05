@@ -2,6 +2,11 @@ name: DFO Graphics Overhaul release
 
 on:
   workflow_dispatch:
+    inputs:
+      launcher_only:
+        description: Publish the 13.12.3 launcher transition using the released 13.12.2 game
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -69,6 +74,12 @@ jobs:
           $patch = [math]::Max(([version] $tag.Substring(10)).Build, [int]$latestTagPatch.Maximum) + 1
           "version=13.12.$patch" >> $env:GITHUB_OUTPUT
           gh release download $tag --repo $env:RELEASE_REPO --pattern DFO-Online-game.json.gz --dir previous-04.12
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ('${{ inputs.launcher_only }}' -eq 'true') {
+            if ($tag -ne 'dfo-0412-v13.12.2' -or $patch -ne 3) { throw 'The transition requires published 13.12.2 and unused 13.12.3.' }
+            gh release download $tag --repo $env:RELEASE_REPO --pattern DFO-Online-game.pack.1 --dir previous-04.12
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
       - name: Check and stage the test client
         shell: pwsh
         run: |
@@ -82,8 +93,10 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --test test/tooling/da13_gamechannel.test.js test/tooling/testBuildUpdates.test.js test/tooling/publicTestChannel.test.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --max-old-space-size=8192 .build-13.11-test-medium.mjs --stage-for-updates
+          $mode = if ('${{ inputs.launcher_only }}' -eq 'true') { '--stage-launcher-only' } else { '--stage-for-updates' }
+          node --max-old-space-size=8192 .build-13.11-test-medium.mjs $mode
       - uses: actions/cache@v4
+        if: inputs.launcher_only == false
         with:
           path: .test-pack-cache
           key: public-game-pack-v1-${{ github.sha }}
@@ -95,6 +108,10 @@ jobs:
           DFO_TEST_PREVIOUS_SOURCE: ${{ steps.setup.outputs.source }}
           VERSION: ${{ steps.setup.outputs.version }}
         run: |
+          if ('${{ inputs.launcher_only }}' -eq 'true') {
+            node tools/prepareTestUpdate.mjs --launcher-only "$env:DFO_TEST_OUTPUT/stage" "$env:DFO_TEST_OUTPUT/assets" $env:VERSION previous-04.12
+            exit $LASTEXITCODE
+          }
           node tools/prepareTestUpdate.mjs --game-only "$env:DFO_TEST_OUTPUT/stage" "$env:DFO_TEST_OUTPUT/assets" $env:VERSION previous-04.12/DFO-Online-game.json.gz
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Verify installer HTTPS on Windows Framework
@@ -121,6 +138,7 @@ jobs:
           $setupUrl = "https://github.com/$env:RELEASE_REPO/releases/download/$setupTag/DFO-Test-Build-Setup.exe"
           $title = "DFO Test Build $env:VERSION"
           $description = "Test build from $env:GITHUB_SHA"
+          if ('${{ inputs.launcher_only }}' -eq 'true') { $description = 'Windows launcher transition to DFO Graphics Overhaul. Game files are identical to 13.12.2.' }
           $subject = git log -1 --format=%s
           if ($subject.StartsWith("$env:VERSION - ")) {
             $title = $subject
@@ -133,5 +151,7 @@ jobs:
           $files = (Get-ChildItem -LiteralPath "$env:DFO_TEST_OUTPUT/assets" -File).FullName
           gh release upload $tag --repo $env:RELEASE_REPO @files
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          gh release edit $tag --repo $env:RELEASE_REPO --draft=false --latest=false
+          gh release edit $tag --repo $env:RELEASE_REPO --draft=false --latest
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tools/publishTestChannel.mjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
