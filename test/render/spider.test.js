@@ -11,15 +11,15 @@ test('both spider bites reach the classic hit marker once and recover fully', ()
   const id = MOBILE_TYPES.Spider;
   const mobile = new MobileUnit(id, ENEMY_BASICS[id], () => 6, () => .5);
   const foe = { mobile, mobileType:id };
-  for (const [clip,contact,end] of [['Bite',19,39], ['HookBite',25,48]]) {
+  for (const [clip,contact] of [['Bite',19], ['HookBite',25]]) {
     const before = mobile.meleeSeq;
     mobile._change('attack');
     assert.equal(groundCreaturePose(foe,0).clip,clip);
-    for (let frame=1; frame<=end; frame++) {
-      mobile.update(1/30 + 1e-8,{},0,[0,0,0],[0,0,5]);
-      assert.equal(mobile.meleeSeq,before+Number(frame>=contact));
-      if (frame===contact) {
-        assert.ok(Math.abs(groundCreaturePose(foe,frame/30*1000).frame-clips[clip][0]-contact)<.001);
+    for (let tick = 1; tick <= 72; tick++) {
+      mobile.update(1/120 + 1e-8,{},0,[0,0,0],[0,0,5]);
+      assert.equal(mobile.meleeSeq, before + Number(tick >= 24));
+      if (tick === 24) {
+        assert.ok(Math.abs(groundCreaturePose(foe,tick/120*1000).frame-clips[clip][0]-contact)<.001);
       }
     }
     assert.equal(mobile.state,'idle');

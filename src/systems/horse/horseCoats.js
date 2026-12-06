@@ -146,6 +146,8 @@ export const BIRTH_WEIGHTS = Object.freeze({
 });
 /** The stranger's seeds (`strangerHorseLook`): sixteen, so the road's horses share a few dyed sets between them. */
 export const STRANGER_SEEDS = 16;
+const STRANGER_COATS = [3, 3, 2, 2, 2, 2, 2];
+const STRANGER_PATTERNS = [3, 3, 2, 3, 2];
 
 const index = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : 0);
 const pick = (weights, r) => {
@@ -313,7 +315,7 @@ function fnv(k) {
 }
 /**
  * A STRANGER'S HORSE: the look a horse nobody owns wears - the road's teams (world/road/roadTeams.js) - off its own key, so
- * it keeps it every frame and every client sees the same one: born by BIRTH_WEIGHTS on the key's hash, on one of
+ * it keeps it every frame and every client sees the same one. Colour and pattern use a wider distribution than owned horses, on one of
  * STRANGER_SEEDS seeds (a road shows many horses at once, and each look is its own dyed pictures). As a code.
  */
 export function strangerHorseLook(key) {
@@ -324,8 +326,8 @@ export function strangerHorseLook(key) {
     return (h >>> 0) / 4294967296;
   };
   const l = {
-    coat: pick(BIRTH_WEIGHTS.coat, next()),
-    pattern: pick(BIRTH_WEIGHTS.pattern, next()),
+    coat: pick(STRANGER_COATS, next()),
+    pattern: pick(STRANGER_PATTERNS, next()),
     legs: pick(BIRTH_WEIGHTS.legs, next()),
     seed: 1 + Math.floor(next() * STRANGER_SEEDS),
   };
@@ -1211,6 +1213,8 @@ export function dyeHorseTexelRows(src, out, width, look, map, r0, r1) {
     P = map.planes;
   const band = LEG_BANDS[l.legs];
   const pattern = HORSE_PATTERNS[l.pattern];
+  const face = s ? Math.floor(seedRand(s, 22) * 5) : 0;
+  const socks = [0b1111, 0b0101, 0b1010, 0b1001, 0b1100][s ? Math.floor(seedRand(s, 23) * 5) : 0];
   for (let i = r0 * width, end = r1 * width; i < end; i++) {
     const o = i * 4;
     if (!map.hide[i] || !src[o + 3] || !isCoatPixel(src[o], src[o + 1], src[o + 2], false)) continue;
@@ -1237,7 +1241,22 @@ export function dyeHorseTexelRows(src, out, width, look, map, r0, r1) {
     }
     if (pattern === 'pinto') white = pintoCut(s, field);
     else if (pattern === 'roan') white = roanFleck(s, x, y, field);
-    if (band > 0 && map.up[i] < band * (0.8 + 0.4 * rag)) white = 1; // the legs' white, its top ragged
+    const along = P[q] % 37.3;
+    const across = P[q + 7];
+    const up = map.up[i];
+    if (band > 0 && up < band * (0.8 + 0.4 * rag)) {
+      const leg = (along > .5 ? 2 : 0) + Number(across > 0);
+      if (socks & (1 << leg)) white = 1;
+    }
+    // The courser's face rises from muzzle to poll. Use bind-space position and the
+    // forward-facing plane to keep these markings off the jaw and neck.
+    if (face && along < .22 && up > .68 && P[q + 5] > .2) {
+      const center = .90 - (face >= 3 ? .07 : 0);
+      const halfHeight = [.0, .036, .088, .115, .022][face];
+      const halfWidth = [.0, .017, .013, .028, .023][face];
+      const edge = Math.hypot(across / halfWidth, (up - center) / halfHeight);
+      white = Math.max(white, 1 - smooth(.82, 1, edge));
+    }
     dyeInto(out, src, o, dye, hueJ, valJ, white, dark, WHITE_FLOOR_3D);
     if (l.mount) paintTexel(out, o, src, l, map, i, x, y); // STOREFRONT: the mount look over the coat; its alpha the 3D horse's own
   }

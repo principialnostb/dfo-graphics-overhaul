@@ -248,5 +248,5 @@ test('CUFF-FIT: the wiring - the donor its hands alone, each side\'s cuff fitted
   assert.match(fp, /const frame = wristFrame\(\[\.\.\.hand\], \[hand\[0\] - fore\[0\], hand\[1\] - fore\[1\], hand\[2\] - fore\[2\]\]\);/);
   assert.match(fp, /const fitted = fitCuffsToHand\(cuffs\.map\(\(p\) => p\.batch\), donors\.map\(\(p\) => p\.batch\), ctx, frame, \{ \.\.\.opts, skins \}\);/);
   const arm = rd('src/combat/fpArm.js');
-  assert.match(arm, /textureFiles,\s+handShapesOnly: true,/, 'the Robert\'s donor is flagged');
+  assert.match(arm, /Object\.assign\(original, \{ gloveDonor: bytes \}\)/, 'the worn part carries the optional donor');
 });

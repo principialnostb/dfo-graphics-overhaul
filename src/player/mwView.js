@@ -329,6 +329,7 @@ export function mwViewFrame({
   // never gallops in place on the gait it was left in
   horseRig?.tick();
   if (!state.riding) dropOwnHorse();
+  ownSink = fpEye && feet ? Math.max(0, RIDE_EYE_HEIGHT - (fpEye[1] - feet[1]) - SINK_SLACK) : 0;
   // EOTB4: the other lane, resolved first and returned whole - its
   // camera keeps its own ladder, its own smoothing and its own
   // obstacle casts (EOTB2), and nothing of Morrowind's runs.
@@ -377,8 +378,8 @@ export function mwViewFrame({
       onExteriorPath: !!frame.onExteriorPath,
       raycast,
     }); // DISC10: HCC's wagon, when it trails, is the one cart
-    dropOwnHorse();
-    saddled = false; // the sprite lane's rider is its own picture
+    saddled = !!state.riding && !eotbCamera.thirdPerson() && stepOwnHorse(state.horse, feet, yaw, state.dt ?? 0);
+    if (!saddled) dropOwnHorse();
     return eyeOverride ? { ...out, eye: eyeOverride, ownEye: out.eye } : out; // TV1: the body's own camera kept - the view rises out of it
   }
   // HT-WAIST: the Morrowind lane has the frame, so the sprite's lantern at the waist (and the light point it drew
@@ -390,7 +391,6 @@ export function mwViewFrame({
   // AUDIT COATS3D A8: the horse stands under the eye, not under the capsule's feet - swimming mounted (the eye at
   // SWIM_RIDE_EYE_HEIGHT) it sinks into the water with its rider, and mounting (the eye rising to the saddle's over the
   // height action) it rises under them: never a first-person eye inside its back. SINK_SLACK keeps a step's bob out.
-  ownSink = fpEye && feet ? Math.max(0, RIDE_EYE_HEIGHT - (fpEye[1] - feet[1]) - SINK_SLACK) : 0;
   saddled = !!state.riding && stepOwnHorse(state.horse, feet, yaw, state.dt ?? 0);
   onDragon = !!state.dragon; // DRAGON-POV: on a dragon the dragon is what third person shows (scenes/dragonViewHost.js)
   mounted = !!state.riding && !saddled && !onDragon;
@@ -672,7 +672,7 @@ export function mwViewAttachHorse(renderer) {
 /** COATS3D: one frame of the player's own horse - stepped, and its seat made the body's saddle. Answers whether the
  *  body is astride it this frame. */
 function stepOwnHorse(horse, feet, yaw, dt) {
-  if (!horse || !horseRig?.ready() || !feet || !fpArm.canThirdPerson()) {
+  if (!horse || !horseRig?.ready() || !feet) {
     dropOwnHorse();
     return false;
   }
@@ -709,12 +709,9 @@ function dropOwnHorse() {
   groundSpeed = 0;
 }
 
-/** COATS3D: the 3D horse rig while the world's horses are 3D - the Morrowind body is the one on screen (the player's
- *  own lane: never the sprite lane's, whose riders and horses are its own pictures) and the rig is up; else null, and
- *  every horse stands as its billboard. The pool's and the road's horses (scenes/horseCartPool.js, world/road/roadTeams.js)
- *  ask it each frame. */
+/** The world's horse rig when its shared mesh is ready. */
 export function mwViewHorseRig() {
-  return horseRig?.ready() && !eotbLane() && fpArm.canThirdPerson() ? horseRig : null;
+  return horseRig?.ready() ? horseRig : null;
 }
 
 /** COATS3D: the saddle the body sits this frame (`{ feet, seat, yaw, lean }`) for the hosts' camera() - or null, off a
@@ -725,7 +722,7 @@ export const mwViewSaddle = () => (saddled ? ownSaddle : null);
  *  world, under the hands): taken with the world's own camera from the eye on its back. Answers whether it drew - the
  *  riding sprite stands down when it did. */
 export function mwViewDrawSaddle(canvas) {
-  if (!saddled || !ownHorse || !lastCamera || mwCamera.thirdPerson() || eotbLane()) return false;
+  if (!saddled || !ownHorse || !lastCamera || mwViewThirdPerson()) return false;
   horseRig.place(ownHorse, horseFeetUnder(lastCamera.feet, lastCamera.yaw), lastCamera.yaw);
   return horseRig.drawFirstPerson(ownHorse, canvas, lastCamera);
 }
@@ -862,13 +859,13 @@ export function mwViewDrawBody(canvas, { proj, view, eye, feet, yaw, viewYaw = y
     spriteFacing = null;
     return false;
   } // DRAGON-POV: the dragon's sprite carries its rider
+  lastCamera = { proj, view, feet, yaw };
   if (eotbLane()) {
     const drawn = drawEotbBody(canvas, { proj, view, eye, feet, yaw: viewYaw, face });
     spriteFigure = drawn ? eotbFigure() : null;
     spriteFacing = drawn ? eotbFacing() : null;
     return drawn;
   } // AUDIT DEEP R-2: `face` - the travel view's basis for the quad; SERAPH-WINGS: the figure it drew kept for the aura on its back
-  lastCamera = { proj, view, feet, yaw }; // COATS3D: the frame's camera, for the horse in first person (mwViewDrawSaddle)
   if (!mwCamera.thirdPerson()) return false;
   // COATS3D: astride, the horse under the body - placed at the body's own feet and facing this draw, in its picture
   const grow = face?.grow > 1 ? face.grow : 1;

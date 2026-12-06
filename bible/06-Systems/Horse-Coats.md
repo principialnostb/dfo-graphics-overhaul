@@ -42,9 +42,11 @@ A Stable's horses for sale stay bays; a horse is born when it reaches its owner.
 
 ### The 3D horse
 
-On the Morrowind lane every horse is a rigged 3D horse (`src/world/horseModel.js`, `src/world/horseRig.js`, baked by
+World horses use the shared rig independently of the player model and its assets. This includes stable stalls, road teams, cart horses, and classic horse flats in exterior and interior scenes. The standing manager keeps loaded horses in 3D at distance. Billboard art covers model loading.
+
+The rig uses a 3D horse (`src/world/horseModel.js`, `src/world/horseRig.js`, baked by
 `tools/bakeHorse.mjs`) with walk, trot, gallop and idle. It takes the same dye: a solid coat's texel is exactly the
-colour a sprite pixel takes, and markings fall by each texel's place on the hide (`recolorHorseTexels`). The rider sits
+colour a sprite pixel takes outside markings. White face markings and combinations of white legs vary with the seed. Grey and palomino horses have lighter manes and tails, and some chestnuts have flaxen manes. Body markings follow each texel's position on the hide (`recolorHorseTexels`). Stable stalls and road teams use a broader distribution of coat colours and patterns. The rider sits
 it through `src/player/seatPose.js`; third person is unlocked in the saddle.
 
 ### The wire

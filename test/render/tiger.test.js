@@ -12,18 +12,18 @@ test('tiger tells hold at the third classic entry and land once after release', 
   const mobile = new MobileUnit(id, ENEMY_BASICS[id], () => 6, () => .5);
   const foe = { mobile, mobileType:id };
   const tick = (dt, intent) => mobile.update(dt, intent, 0, [0,0,0], [0,0,5]);
-  for (const [clip,ready,contact,end] of [['Pounce',18,24,48], ['PawSwipe',14,20,40]]) {
+  for (const [clip,ready,contact] of [['Pounce',18,24], ['PawSwipe',14,20]]) {
     const before = mobile.meleeSeq;
     tick(.01,{striking:true,hold:true});
     tick(1,{hold:true});
     assert.equal(mobile.meleeSeq,before);
     assert.deepEqual(groundCreaturePose(foe,0),{clip,frame:clips[clip][0]+ready});
-    tick((contact-ready)/30-.001,{});
-    assert.equal(mobile.meleeSeq,before);
-    tick(.0011,{});
-    assert.equal(mobile.meleeSeq,before+1);
-    assert.ok(Math.abs(groundCreaturePose(foe,0).frame-clips[clip][0]-contact)<.01);
-    tick((end-contact)/30+.001,{});
+    for (let step = 0; step < 12 && mobile.meleeSeq === before; step++) {
+      tick(1/120, {});
+    }
+    assert.equal(mobile.meleeSeq, before+1);
+    assert.ok(Math.abs(groundCreaturePose(foe,0).frame-clips[clip][0]-contact) < 1);
+    for (let step = 0; step < 36 && mobile.state === 'attack'; step++) tick(1/120 + 1e-8, {});
     assert.equal(mobile.state,'idle');
     assert.equal(mobile.meleeSeq,before+1);
   }

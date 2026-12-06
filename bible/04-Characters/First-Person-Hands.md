@@ -48,17 +48,10 @@ The owner then: "the fingers are better now, leave them; the hand's mounting on 
 
 ### 2.1 The donor hand (Robert's Bodies Based Gauntlets)
 
-A worn gauntlet's first-person hand is replaced by the donor's hand geometry: `isRobertGauntletFirstPersonAdd`
-(src/combat/fpArm.js:"export function isRobertGauntletFirstPersonAdd") takes a dedicated hand part (never a wrist- or forearm-bound one), the worn item's
-`NiSourceTexture` names are laid on the donor by index (a temporary UV fit - the mod ships an IRON gauntlet only, so
-other materials' textures stretch on it). The owner chose to keep this donor ("I like how the gauntlet's hand is
-made; the default ones, plate especially, are worse").
+The Better Hands setting can use Robert's first-person gauntlet on a dedicated hand slot.
+`bindGloveDonor` in src/formats/morrowind/mwFirstPerson.js binds one side of the donor and the matching worn cuff together. The donor keeps its authored material atlas. A mismatch in hand atlases or a missing bind keeps the entire worn gauntlet. Occupied hand slots recover the stock hand on their own side if the worn geometry fails to bind.
 
-- `handShapesOnly: true` on the donor part: `isDonorCuffShape(batch)` (src/formats/morrowind/mwFirstPerson.js:"export function isDonorCuffShape")
-  drops the donor's OWN cuff shape - a shape most of whose triangles ride the arm (Robert's "Tri Left Hand 2", 250 of
-  440). Before, the donor's iron cuff and the worn cuff were drawn one inside the other - "they live apart".
-- The worn gauntlet's own file is bound beside it as the cuff (`originalForearm`, `forearmShapesOnly: true`,
-  src/combat/fpArm.js:"const originalForearm").
+A whole shirt can bind through a forearm slot. Its first-person mesh keeps the arm-weighted triangles while the third-person model draws the complete garment. The first-person kit also bakes the shared sleeve-under-armour fit into the rest geometry.
 
 ### 2.2 The cut - by WHERE, not by weights
 
@@ -70,8 +63,7 @@ piece (`cuffWhole`, or `cuffWholes` for a shape with no all-arm triangle), and o
 `fitCuffPieces` (src/formats/morrowind/mwFirstPerson.js:"function fitCuffPieces") cuts it with `trimToCuff` (src/formats/morrowind/mwCuffFit.js:"export function trimToCuff"):
 every triangle whose centre lies short of the donor hand's start (`handStart`) plus `CUFF_FIT.bury` stays - cuff and
 wrist band whole - and what the donor hand covers goes; a hand shape left with under `strayShare` (25%) of its
-triangles is a stray and is dropped (netch's palm kept one triangle - a spike). With no donor bound (a test, a rig
-without one) the per-triangle cut stands.
+triangles is a stray and is dropped (netch's palm kept one triangle - a spike). A failed donor bind keeps the complete worn mesh.
 
 ### 2.3 The fit
 

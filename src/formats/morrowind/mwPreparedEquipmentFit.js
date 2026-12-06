@@ -1,7 +1,7 @@
 import { bodyVertexMorph, isMorphedBodySlot, measureBodyFrame, weldMorphedNormals } from '../../characters/bodyShape.js';
 import { resetClip, sampleTrack } from './mwAnim.js';
 import { placeAtBone } from './mwBonePlacement.js';
-import { bakeSourceDisplacement, fitThighPlates, fitTrouserCalves, fitTrouserHips, fitTrousersUnderGreaves, isGreavesPanel, tuckTrouserCuffs } from './mwBootFit.js';
+import { armClothingSlots, bakeArmClothingFit, bakeSourceDisplacement, fitThighPlates, fitTrouserCalves, fitTrouserHips, fitTrousersUnderGreaves, isGreavesPanel, tuckArmClothing, tuckTrouserCuffs } from './mwBootFit.js';
 import { fitMorphedEquipment, poseEquipmentMorph } from './mwEquipmentFit.js';
 import { GRAPH_ROOT } from './mwSkin.js';
 
@@ -31,15 +31,16 @@ function maskWholeShirtChest(arm, piece) {
   }
 }
 
-export function prepareEquipmentFit(arm) {
+export function prepareEquipmentFit(arm, wornAdds = []) {
   const slots = new Set(arm.legWear.filter(row => row.legWear === 'trousers' || row.legWear === 'footwear' || isGreavesPanel(row)).map(row => row.slot));
   fitBaseGarments(arm);
+  const armSlots = armClothingSlots(wornAdds);
   // An exposed knee and its neighbours must bend from the same fitted
   // shape as the armour. Applying width in posed space shifts a raised knee
   // sideways through the poleyn, even when both fit in the standing pose.
   const fitLegs = arm.legWear.some(row => row.legWear === 'footwear' || isGreavesPanel(row));
   const fitArms = arm.pieces.some(piece => piece.prepareClearance === 'armGuard');
-  const targets = arm.pieces.filter(piece => slots.has(piece.slot) || piece.prepareClearance);
+  const targets = arm.pieces.filter(piece => slots.has(piece.slot) || armSlots.has(piece.slot) || piece.prepareClearance);
   if (!targets.length) return;
   const shirtBones = new Set(targets.filter(piece => piece.prepareClearance === 'wholeShirt')
     .flatMap(piece => (piece.batch?.skin?.bones ?? []).filter(bone => bone.ref != null).map(bone => bone.name.toLowerCase())));
@@ -57,8 +58,10 @@ export function prepareEquipmentFit(arm) {
   // all the way up to the chest. Keep both edges of every skin seam in the
   // same space even when one edge is several body sections from the armour.
   if (fitLegs || fitArms) targets.push(...arm.pieces.filter(piece => isMorphedBodySlot(piece.slot)));
+  bakeArmClothingFit(arm, wornAdds, armSlots);
   arm.preparedEquipmentFit = {
     pose: arm.pose, mats: arm.mats, targets,
+    wornAdds, armSlots,
     wholeTrouserSlots: new Set(arm.legWear.filter(row => row.wholeTrousers).map(row => row.slot)),
   };
 }
@@ -177,11 +180,25 @@ export function preparedEquipmentSources(arm, morph) {
     fitTrouserCalves(rig, arm.legWear, options);
   }
   tuckTrouserCuffs(rig, arm.legWear, { ...options, fitSkin: true });
+  tuckArmClothing(rig, fit.wornAdds, fit.armSlots);
   const skin = targets.filter(piece => isMorphedBodySlot(piece.slot));
   if (skin.length) weldMorphedNormals(skin, measureBodyFrame(skin, skeleton, mats, false));
   fit.key = key;
   fit.sources = new Map(targets.map((piece, i) => [fit.targets[i], bakeSourceDisplacement(rig, piece, before[i],
     isMorphedBodySlot(piece.slot) ? piece.normals : null)]));
   finishShirtClearance(arm, fit, morph, fit.sources);
+  if (fit.armSlots.size && fit.shirtPoses?.length) {
+    // Clearance sampled in motion can push a sleeve back outside its cuff.
+    const shirts = fit.targets.filter(piece => piece.prepareClearance === 'wholeShirt' && fit.armSlots.has(piece.slot));
+    for (const shirt of shirts) {
+      const cloth = referencePiece({ ...shirt, ...fit.sources.get(shirt) }, { skeleton, fns, pose, mats });
+      const original = cloth.positions.slice();
+      const index = arm.pieces.indexOf(shirt);
+      const pieces = reference.with(index, cloth);
+      if (tuckArmClothing({ ...rig, pieces }, fit.wornAdds, new Set([shirt.slot]))) {
+        fit.sources.set(shirt, bakeSourceDisplacement(rig, cloth, original));
+      }
+    }
+  }
   return fit.sources;
 }

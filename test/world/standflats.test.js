@@ -54,7 +54,7 @@ function fakeRig(name = 'rig') {
 const batch = () => ({ castOnly: undefined });
 
 test('STAND-HORSE the law\'s numbers, and which flat is a horse: TEXTURE.201\'s two records RMBLayout\'s animal sound names a horse - no cow, pig, cat or dog, no other archive (mutants: STAND-HORSE-any-animal)', () => {
-  assert.deepEqual([STANDING_HORSES_MAX, STANDING_HORSE_RANGE, STANDING_HORSE_HOLD], [8, Infinity, 1.15]);
+  assert.deepEqual([STANDING_HORSES_MAX, STANDING_HORSE_RANGE, STANDING_HORSE_HOLD], [Infinity, Infinity, 1.15]);
   assert.deepEqual([...Array(12).keys()].filter((r) => isStandingHorseFlat(201, r)), [0, 1]);
   assert.equal(isStandingHorseFlat(182, 0), false);
   assert.equal(isStandingHorseFlat(210, 1), false);
@@ -69,11 +69,11 @@ test('STAND-HORSE the cut: the nearest STANDING_HORSES_MAX within STANDING_HORSE
   const horses = Array.from({ length: 11 }, (_, i) => ({ key: { i }, feet: [i * 6, 0, 0], b: batch() }));   // 0..60 m out along x
   sh.begin(rig, [0, 1.6, 0]);
   for (const h of horses) sh.offer(h.key, h.feet, 0.5, 7, h.b, 3);
-  assert.equal(sh.end(1 / 60), 8, 'eight stand');
-  assert.deepEqual(horses.map((h) => h.b.castOnly), [true, true, true, true, true, true, true, true, false, false, false], 'the eight nearest, their billboards drawing nothing; the rest drawn');
-  assert.equal(rig.log.made, 8);
+  assert.equal(sh.end(1 / 60), horses.length, 'all streamed horses stand');
+  assert.ok(horses.every(h => h.b.castOnly), 'none of the replaced billboards draw');
+  assert.equal(rig.log.made, horses.length);
   assert.deepEqual(rig.log.steps[0], { id: 1, feet: [0, 0, 0], yaw: 0.5, speed: 0, look: 7 }, 'still, where its billboard stood, its own heading and look');
-  assert.equal(sh.draw({}, { proj: null, view: null, eye: [0, 0, 0] }), 8);
+  assert.equal(sh.draw({}, { proj: null, view: null, eye: [0, 0, 0] }), horses.length);
   // The skinned mesh stays in the world, including at distance and if a draw throws.
   const binds = [];
   const r = { beginCharacterSpriteBatch: () => binds.push('begin'), flushCharacterSpriteBatch: () => binds.push('flush') };
@@ -95,12 +95,15 @@ test('STAND-HORSE the cut: the nearest STANDING_HORSES_MAX within STANDING_HORSE
   assert.equal(binds.length, 0, 'nothing standing: no bind');
   // A host may still request a finite range independently of the default.
   const range = 60;
-  const far = createStandingHorses({ max: 99, range });
+  const far = createStandingHorses({ max: 1, range });
   const fb = batch(), nb = batch();
   far.begin(rig, [0, 0, 0]);
   far.offer('near', [range - 0.5, 0, 0], 0, 0, nb);
   far.offer('far', [range + 0.5, 0, 0], 0, 0, fb);
+  const second = batch();
+  far.offer('second', [range, 0, 0], 0, 0, second);
   assert.equal(far.end(0), 1);
+  assert.equal(second.castOnly, false);
   assert.deepEqual([nb.castOnly, fb.castOnly], [true, false]);
   // off the lane (no rig): every billboard drawn, no horse made
   const off = createStandingHorses();
@@ -207,7 +210,8 @@ test('STAND-HORSE the Stable\'s horses: offered where they stand and the way the
   const got = [];
   y.offerHorses({ offer: (key, feet, yaw, look, b, seed) => got.push({ feet: [...feet], yaw, look, b, seed }) });
   assert.equal(got.length, 3, 'the Stable\'s three, their pictures not up');
-  assert.ok(got.every((g) => g.feet[1] === 2 && g.look === 0 && g.b === null), 'on the yard\'s ground, the bay, no billboard yet');
+  assert.ok(got.every((g) => g.feet[1] === 2 && g.look > 0 && g.b === null), 'on the yard\'s ground, with a coat before billboard art loads');
+  assert.equal(new Set(got.map(g => g.look)).size, 3);
   assert.deepEqual(got.map((g) => g.seed), [1, 2, 3]);
   assert.ok(got.every((g) => Number.isFinite(g.yaw)));
   assert.notDeepEqual(got[0].feet, [0, 0, 0], 'placed, not the origin');
@@ -226,7 +230,7 @@ test('STAND-FLAT the streamed world by source: a town horse and a person no Stat
   // a person a World of Daggerfall marker stands (a captive, a merchant, a prisoner) joins them on its pixel
   ordered(w, ["w.flat = { kind: 'billboard', archive: act.archive, record: act.record };", 'const batch = renderer.createBillboardBatch(act.archive, act.record, size, [base]);', 'appendPixelFlat(p.batches, batch);',
     'if (isStandFlat(act.archive, act.record)) p.standFlats?.push(standFlatRecord({ archive: act.archive, record: act.record, x: base[0], y: base[1], z: base[2] }, batch, standFlatId(`${p.px},${p.py}`, base[0], base[2])));'], 'a marker\'s person');
-  ordered(w, ['const _peopleOn = streetPeople.frame();', 'standingHorses.begin(tvf ? null : mwViewHorseRig(), mwv.eye);', 'const framePixelWalk = () => {',
+  ordered(w, ['const _peopleOn = streetPeople.frame();', 'standingHorses.begin(mwViewHorseRig(), mwv.eye);', 'const framePixelWalk = () => {',
     'streetPeople.offer(personActor(pn, look, f, mwv.eye, dt), pn.standBatch);', 'if (p.standFlats && ring <= 1) for (const sf of p.standFlats) {',
     "if (sf.kind === 'horse') {", 'standingHorses.offer(sf, sf.feet, sf.yaw, sf.look, sf.batch, sf.seed);', 'f[0] = sf.x + t[0]; f[1] = sf.y + t[1]; f[2] = sf.z + t[2];', 'const look = _peopleOn ? figureLook(sf, yardFigureCtx, f) : null;',   // PIN MOVED (AUDIT TAMRIEL-WIDE E2): read where they stand
     'streetPeople.offer(personActor(sf, look, f, mwv.eye, dt), sf.batch);', 'framePixelWalk();',

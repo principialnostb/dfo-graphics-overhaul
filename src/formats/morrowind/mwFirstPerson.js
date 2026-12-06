@@ -1728,7 +1728,10 @@ export async function assembleFirstPersonArm({ skeletonBytes, parts, boneSources
       injected.push({ name: WEAPON_BONE_LEFT_SOURCE, added: r.added, skipped: r.skipped });
     }
   }
-  bindPartsInto({ pieces, notes, effects, skeleton, fns: mod }, parts);
+  const bind = { pieces, notes, effects, skeleton, fns: mod };
+  const gloves = parts.filter(part => part.gloveDonor);
+  bindPartsInto(bind, gloves.length ? parts.filter(part => !part.gloveDonor) : parts);
+  for (const part of gloves) bindGloveDonor(bind, part);
   const assembly = {
     ok: measurement || pieces.length > 0,
     pieces,
@@ -1748,6 +1751,36 @@ export async function assembleFirstPersonArm({ skeletonBytes, parts, boneSources
   // MW-D5/D6 pins keep seeing byte-identical numbers because they are the
   // same arithmetic, called once instead of inlined.
   return assembly.ok ? poseAssembly(assembly) : assembly;
+}
+
+// Bind a replacement on the worn side and commit its cuff and hand together.
+// The donor's UVs describe its own atlas. Preserve the native hand when the
+// worn fingertips/palm use a different atlas.
+function bindGloveDonor(assembly, part) {
+  const attempt = (parts) => {
+    const trial = { ...assembly, pieces: [], notes: [], effects: [] };
+    bindPartsInto(trial, parts);
+    return trial;
+  };
+  const native = attempt([part]);
+  const donor = attempt([
+    { ...part, bytes: part.gloveDonor, handShapesOnly: true },
+    { ...part, forearmShapesOnly: true },
+  ]);
+  const hands = donor.pieces.filter(piece => piece.cuffFit === 'hand');
+  const atlas = (piece) => String(piece.material?.textureFile ?? '').toLowerCase().split(/[\\/]/).at(-1).replace(/\.[^.]+$/, '');
+  const nativeHands = native.pieces.filter(piece => armWeightedTriangles(piece.batch)?.indices.length !== piece.indices.length);
+  const nativeAtlases = new Set(nativeHands.map(atlas));
+  const hasCuff = native.pieces.some(piece => armWeightedTriangles(piece.batch));
+  const compatible = nativeHands.length && hands.length &&
+    hands.every(piece => piece.indices.length && piece.batch.skin.bones.every(bone => bone.ref != null) &&
+      atlas(piece) && nativeAtlases.has(atlas(piece))) &&
+    [...nativeAtlases].every(name => hands.some(piece => atlas(piece) === name)) &&
+    (!hasCuff || donor.pieces.some(piece => piece.cuffFit === 'cuff'));
+  const chosen = compatible ? donor : native;
+  assembly.pieces.push(...chosen.pieces);
+  assembly.notes.push(...chosen.notes);
+  assembly.effects.push(...chosen.effects);
 }
 
 /**
@@ -1889,8 +1922,6 @@ export function bindPartsInto(assembly, parts) {
     let nif;
     try {
       nif = mod.parseNif(part.bytes);
-      // Optional per-part texture transplant: preserve the original equipped model's
-      // external texture paths while drawing a replacement geometry donor.
       if (Array.isArray(part.textureFiles) && part.textureFiles.length) {
         let index = 0;
         const records = nif.records.map(record => record.type === 'NiSourceTexture' && record.external
@@ -2017,6 +2048,7 @@ export function bindPartsInto(assembly, parts) {
         const sideBatch = !part.pairedFootwear && part.partName && garmentSideBatch(batch, geomFilter, bound.skinned);
         if (sideBatch) batch = sideBatch;
         else if (geomFilter && !shapeMatchesBone(batch.name, geomFilter)) continue;
+        if (part.armClothingOnly && !(batch = armWeightedTriangles(batch))) continue;
         // The full-body Better Bodies NIF bypasses ordinary per-slot skin rows.
         // Apply the same worn-slot shadows section-by-section before drawing it.
         let betterBodiesSection = null;
@@ -2078,7 +2110,7 @@ export function bindPartsInto(assembly, parts) {
         const say = `${part.slot}: ${bound.attached.length} unskinned shape(s) in a RIG file are not `
           + 'attached (attach.cpp:42-46 seeds only skinned geometry)';
         if (!notes.includes(say)) notes.push(say);
-      } else if (bound.attached.length && !part.forearmShapesOnly) {   // a rigid gauntlet rides the hand bone: all hand, no cuff
+      } else if (bound.attached.length && !part.forearmShapesOnly && !part.armClothingOnly) {   // a rigid gauntlet rides the hand bone: all hand, no cuff
         // The mirror is fixed HERE, at bind time, because it is a fact
         // about the bone's NAME, not about the pose. Re-deriving it per
         // frame invites a pose-dependent mirror, which is a left hand

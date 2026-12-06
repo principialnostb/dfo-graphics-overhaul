@@ -121,7 +121,7 @@ import { materialName } from '../systems/item/itemInfo.js';
 import { modelLookFor } from '../systems/modelLookSource.js';   // MODEL-LOOKS: the player's own 3D look of a piece (a leaf)
 import { ARMOR_MATERIAL } from '../systems/armorMaterials.js';
 import { composeWornArmor, composeWornModest, shadowSkinRows, fpWornAdds, mwArmorRecords, mwClothingRecord, CLOTHING_NAME, werewolfRobeOf, firstPersonPartGroup } from '../formats/morrowind/mwItemMap.js';   // WEREWOLF1: the robe and its first-person ladder; NUDE-FLATS: the upper weld
-import { fitThighPlates, fitTrouserCalves, fitTrouserHips, fitTrousersUnderGreaves, isArmourHipPanel, isGreavesPanel, tuckTrouserCuffs } from '../formats/morrowind/mwBootFit.js';
+import { bakeArmClothingFit, fitThighPlates, fitTrouserCalves, fitTrouserHips, fitTrousersUnderGreaves, isArmourHipPanel, isGreavesPanel, tuckTrouserCuffs } from '../formats/morrowind/mwBootFit.js';
 import { prepareEquipmentFit, preparedEquipmentSources, prepareShirtFitPoses } from '../formats/morrowind/mwPreparedEquipmentFit.js';
 import { showNudity } from '../characters/nudeFlats.js';   // NUDE-FLATS: Show Nudity, the weld's switch
 import { flatNudeMotion } from '../characters/flatNudePose.js';
@@ -293,9 +293,8 @@ async function loadBetterBodiesAssetBytes(url, label) {
   return pending;
 }
 
-// Robert's first-person NIF is used as a temporary geometry donor for every gauntlet.
-// Keep the equipped model's external texture path(s), so the mesh shape is shared while
-// material appearance remains item-specific. Armor records can attach to hand OR wrist bones.
+// Only dedicated hand slots are candidates for the Robert glove donor.
+// The binder checks the worn part and the donor on that side.
 export function isRobertGauntletFirstPersonAdd(add) {
   const bones = new Set((add.bones ?? []).map((bone) => String(bone).toLowerCase()));
   // The donor NIF contains hands and fingers, not the forearm. A wrist-bound
@@ -303,8 +302,8 @@ export function isRobertGauntletFirstPersonAdd(add) {
   // bone list does not say "forearm"; replacing it creates the cuff-to-elbow
   // hole. Only replace dedicated hand parts and always retain wrist geometry.
   if (['left forearm', 'right forearm', 'left wrist', 'right wrist'].some((bone) => bones.has(bone))) return false;
-  const handPiece = ['left hand', 'right hand'].some((bone) => bones.has(bone));
-  if (!handPiece) return false;
+  const handBones = ['left hand', 'right hand'].filter(bone => bones.has(bone));
+  if (handBones.length !== 1) return false;
 
   const piece = add.piece;
   if (piece && Number.isFinite(piece.templateIndex)) return piece.templateIndex === 103;
@@ -3484,7 +3483,7 @@ async function buildTpBody({
     if (fitTrousersUnderGreaves(arm, arm.legWear)) poseAssembly(arm);
     if (fitTrouserHips(arm, arm.legWear)) poseAssembly(arm);
     if (tuckTrouserCuffs(arm, arm.legWear)) poseAssembly(arm);
-    prepareEquipmentFit(arm);
+    prepareEquipmentFit(arm, worn.adds);
     hangHipLight(arm);   // HT-WAIST: the hook and the anchor, once, on the assembled skeleton
     const cloakUnderRows = [...skinRows, ...worn.adds, ...(betterBodiesPart ? [{ slot: 'betterBodies' }] : [])];
     if (!buildCurrent()) return { ok: false, stage: 'build', error: 'superseded third-person rig' };
@@ -4732,66 +4731,24 @@ export async function buildFpArm({
     // sleeves, the shield - fpWornAdds' filter - never a helmet in
     // your face.
     missing.push(...worn.notes);
-    const handsSettingValue = modSetting('morrowind-textures', 'FirstPersonHands');
-    console.info("[Robert's Bodies Based Gauntlets] integration diagnostic", {
-      setting: handsSettingValue,
-      settingEnabled: firstPersonHandsSettingEnabled(),
-      assetUrlResolved: !!robertIronGauntletFirstPersonUrl,
-      firstPersonAdds: fpAdds.map((add) => ({
-        recordId: add.recordId, model: add.model, partName: add.partName,
-        slot: add.slot, bones: add.bones,
-        candidate: isRobertGauntletFirstPersonAdd(add),
-      })),
-    });
-    let robertGauntletAdded = false;
+    const useGloveDonor = firstPersonHandsSettingEnabled() && robertIronGauntletFirstPersonUrl;
     for (const add of fpAdds) {
       const path = `meshes/${add.model}`;
-      const handsSetting = firstPersonHandsSettingEnabled();
-      const isRobertGauntlet = handsSetting
-        && !!robertIronGauntletFirstPersonUrl
-        && isRobertGauntletFirstPersonAdd(add);
       const arc = find(path);
       if (!arc) { missing.push(`${add.slot}: ${path} is not in your archives`); continue; }
-      const originalBytes = nifBytes(arc, path);
-      // The donor is hands and fingers only. A gauntlet's cuff-to-elbow lives in its HAND part's own file (retail
-      // "Tri Left Hand 3", skinned to Bip01 L Forearm), so each side keeps those shapes of its original.
-      const originalForearm = { slot: add.slot, partName: add.partName, bones: add.bones, bytes: originalBytes, forearmShapesOnly: true };
-      if (isRobertGauntlet && robertGauntletAdded) {
-        // The Robert NIF contains both hands; append the paired geometry once.
-        partBytes.push(originalForearm);
-        continue;
-      }
-      if (isRobertGauntlet) {
+      const original = {
+        slot: add.slot, partName: add.partName, bones: add.bones, model: path,
+        bytes: nifBytes(arc, path), armClothingOnly: add.fitBothSides,
+      };
+      if (useGloveDonor && isRobertGauntletFirstPersonAdd(add)) {
         try {
-          const bytes = await loadBetterBodiesAssetBytes(
-            robertIronGauntletFirstPersonUrl,
-            "Robert's Bodies Based Gauntlets NIF",
-          );
-          parseNif(bytes);
-          // Keep the equipped glove/gauntlet's texture references, but use Robert's
-          // larger hand/finger geometry. This is intentionally a temporary UV fit:
-          // material textures can look stretched until dedicated per-material meshes exist.
-          const textureFiles = parseNif(originalBytes).records
-            .filter((record) => record.type === 'NiSourceTexture' && record.external && record.fileName)
-            .map((record) => record.fileName);
-          partBytes.push({
-            slot: add.slot, bones: ['left hand', 'right hand'], bytes,
-            textureFiles,
-            handShapesOnly: true,   // CUFF-FIT: its hands alone - the worn cuff is fitted onto them (mwCuffFit.js)
-            modelUrl: robertIronGauntletFirstPersonUrl, source: "Robert's Bodies Based Gauntlets",
-          });
-          partBytes.push(originalForearm);
-          robertGauntletAdded = true;
-          console.info("[Robert's Bodies Based Gauntlets] first-person gauntlet geometry loaded", {
-            slot: add.slot, recordId: add.recordId, bones: add.bones,
-            model: robertIronGauntletFirstPersonUrl, textureFiles, bytes: bytes.byteLength,
-          });
-          continue;
+          const bytes = await loadBetterBodiesAssetBytes(robertIronGauntletFirstPersonUrl, "Robert's Bodies Based Gauntlets NIF");
+          Object.assign(original, { gloveDonor: bytes });
         } catch (error) {
-          missing.push(`${add.slot}: Robert-based gauntlet mesh unavailable; using archive model (${String(error?.message ?? error)})`);
+          missing.push(`${add.slot}: glove donor unavailable (${String(error?.message ?? error)})`);
         }
       }
-      partBytes.push({ slot: add.slot, partName: add.partName, bones: add.bones, bytes: originalBytes });
+      partBytes.push(original);
     }
     // MW-D9: THE WEAPON - resolveWeaponParts above, the one home MW-D19
     // gave it so a live weapon swap resolves through the very same door
@@ -4831,6 +4788,22 @@ export async function buildFpArm({
       };
     }
     const arm = await assembleFirstPersonArm({ skeletonBytes, parts: partBytes, parseNif: parseNifOnce, offWeaponBone: true, measurement: measureWorldHands });   // MWNPC3: one parse a mesh, every body; TWO-HANDS AUDIT: the left hand's weapon bone
+    if (arm.ok && !measureWorldHands && !werewolf) {
+      const liveSlots = new Set(arm.pieces.map(piece => piece.slot));
+      const missingHands = new Set(fpAdds.filter(add => /^(left|right) hand$/.test(add.partName) && !liveSlots.has(add.slot))
+        .map(add => 'hand:' + add.partName.split(' ')[0]));
+      if (missingHands.size) {
+        const replacements = wanted.filter(row => row.slot === 'hand' && row.path)
+          .map(row => ({ ...row, bones: PART_BONES.hand.filter(bone => missingHands.has('hand:' + bone.split(' ')[0])) }));
+        await loadFromArchives(archives, replacements.map(row => row.path), urgent);
+        for (const row of replacements) {
+          const archive = find(row.path);
+          if (archive && row.bones.length) bindPartsInto(arm, [{ ...row, bytes: nifBytes(archive, row.path) }]);
+        }
+        poseAssembly(arm);
+      }
+      bakeArmClothingFit(arm, fpAdds);
+    }
     // Do not silently claim the Better Bodies integration succeeded merely because
     // its NIF parsed: only recognized, drawable arm sections suppress the vanilla
     // fallback. Surface any sections that still came from the ordinary BODY meshes.

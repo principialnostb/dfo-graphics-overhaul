@@ -31907,7 +31907,7 @@ const _pixelOrder = [];   // NEAR-FIRST: the frame's pixel walk, nearest first -
     // sorted into a scratch array kept across frames, no allocation.
     const _peopleOn = streetPeople.frame();   // MWNPC8b
     npcMarks.begin();   // NPC-MARKS: the street's candidates, gathered as its people are offered
-    standingHorses.begin(tvf ? null : mwViewHorseRig(), mwv.eye);   // STAND-HORSE: the standing horses' frame - the lane's rig (none under the travel view)
+    standingHorses.begin(mwViewHorseRig(), mwv.eye);   // STAND-HORSE: one shared rig, including under the travel view
     pixelsInto(_pixelOrder, built, state.current.x, state.current.y);   // each pixel's grid distance from the player's own, the list written from its front
     _pixelOrder.sort(byDist2);
     const framePixelWalk = () => {   // PERF-V8

@@ -1015,6 +1015,7 @@ export function composeWornArmor({
   let outfitAdd = null; // MW-FOLK1: a townsperson's whole outfit, which no slot holds either
   const covers = new Set();
   let trouserUnderlay = null;
+  const shirtUnderlays = new Set();
   // MW-FP-SEAM: a part's `hides` is a skin fallback, not permission to
   // evict another armour mesh that fills that slot. Resolve these claims
   // after all worn pieces have had a chance to provide their own geometry.
@@ -1173,6 +1174,8 @@ export function composeWornArmor({
         if (garment?.wholeTrousers && armorRowOf(owner?.piece?.templateIndex) === DF_ARMOR_ROWS[ARMOR_ENUM.Greaves]) {
           // A greave's hip panel cannot stand in for the legs of a one-piece garment.
           trouserUnderlay ??= garment;
+        } else if (garment?.fitBothSides && slots[part].prio >= priority && owner?.piece?.kind === 'armor') {
+          shirtUnderlays.add(garment);
         } else claim(part, priority, garment);
       };
       composeRefs(rec, prio, female, bodyById, claimClothing, notes, piece);
@@ -1326,7 +1329,10 @@ export function composeWornArmor({
     if (h.under && h.under !== outfitAdd && (!slots.some((owner) => owner.add === h.under)
       || (hasMesh && !hasMesh(`meshes/${h.under.model}`)))) continue;
     const coversClothing = slot?.add?.piece?.kind === 'clothing' && h.under && h.under !== outfitAdd;
-    if (slot && (!slot.add || coversClothing)) claim(h.part, h.prio, null, h.under);
+    if (slot && (!slot.add || coversClothing)) {
+      if (coversClothing && slot.add.fitBothSides && h.prio > slot.prio) shirtUnderlays.add(slot.add);
+      claim(h.part, h.prio, null, h.under);
+    }
     else if (slot?.add?.showsSkin) slot.hiddenUnder = true; // MW-IRON5: a part that shows its skin still hides it when another part covers it whole
   }
   if (hairHidden) claim(1, hairHidden, null);
@@ -1345,6 +1351,12 @@ export function composeWornArmor({
   }
   if (outfitAdd) adds.push(outfitAdd); // MW-FOLK1
   if (trouserUnderlay) adds.push(trouserUnderlay);
+  // A single attachment can carry the torso and both sleeves. A gauntlet's
+  // slot occupation cannot remove that whole mesh from the third-person rig.
+  const chest = slots[ARMO_PART.findIndex(row => row.name === 'cuirass')];
+  if (!outfitAdd && !chest?.shadow) {
+    for (const shirt of shirtUnderlays) adds.push({ ...shirt, thirdPersonOnly: true });
+  }
   if (cloakAdd) adds.push(cloakAdd);
   return { adds, shadows: [...shadows], fpShadows: [...fpShadows], covers: [...covers], notes };
 }
@@ -1669,7 +1681,7 @@ const FP_WORN_BONES = new Set([
   'shield bone',
 ]);
 export function fpWornAdds(adds) {
-  return (adds ?? []).filter((a) => (a.bones ?? []).some((b) => FP_WORN_BONES.has(b)));
+  return (adds ?? []).filter((a) => !a.thirdPersonOnly && (a.bones ?? []).some((b) => FP_WORN_BONES.has(b)));
 }
 
 /** Apply the shadows to the skin rows' bone lists: 'chest' hides the

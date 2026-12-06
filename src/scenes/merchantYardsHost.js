@@ -41,6 +41,7 @@
 // scenes/dungeonContext.js - stands no street: nothing here reaches it.
 //
 // Not a DFU member. Ledger A (MERCHANT-YARDS).
+import { strangerHorseLook } from '../systems/horse/horseCoats.js';
 import { YARD_KINDS, YARD_TEXT, YARD_ROWS, YARD_BENCH_ROW, CARPENTER_STEAL_TEXT, yardName, validYardKind, yardRowsFor } from '../systems/merchantYards.js';
 import { WAGON_KINDS } from '../systems/wagon/wagonKinds.js';
 import { YARD_FOOT } from '../world/merchantYards/merchantYardSites.js';
@@ -257,7 +258,7 @@ export function createMerchantYards({
       site, key: site.key, bucket: `yard:${site.key}`, at: null, matrix: null, colAt: null, colWagons: 0, wagonsIn: 0,
       groundY: NaN, groundAt: [NaN, NaN, -Infinity, NaN], targets: null, box: null,   // PERF-YARD (AUDIT 15): `box` its box for the view test
       name: yardName(site.kind, site.keeper?.name), keeperBatch: null,
-      horses: P.horses.map((h) => ({ x: h[0], z: h[1], forward: [h[2], h[3]], batch: null, pos: [0, 0, 0], fwd: [0, 0, 0] })),
+      horses: P.horses.map((h, i) => ({ look: strangerHorseLook(`stable:${site.key}:${i}`), x: h[0], z: h[1], forward: [h[2], h[3]], batch: null, pos: [0, 0, 0], fwd: [0, 0, 0] })),
       wagons: P.wagons.map(([kind, x, z]) => ({ kind, x, z, box: null, origin: null })),
     };
     yards.set(site.key, y);
@@ -396,12 +397,11 @@ export function createMerchantYards({
       }
     },
     /** STAND-HORSE (bible/04-Characters/Morrowind-NPCs.md section 28): each standing yard's horses offered to the
-     *  host's standing horses (world/standingHorses.js) - where it stands, the way it faces, the bay its sprite is drawn
-     *  in (look 0, the art's own), its billboard. @param {{ offer: Function }} horses */
+     *  host's standing horses (world/standingHorses.js), with a stable coat keyed to each stall. @param {{ offer: Function }} horses */
     offerHorses(horses) {
       for (const y of yards.values()) {
         if (!y.at) continue;
-        y.horses.forEach((h, i) => horses.offer(h, h.pos, Math.atan2(h.fwd[0], h.fwd[2]), 0, h.batch, 1 + i));
+        y.horses.forEach((h, i) => horses.offer(h, h.pos, Math.atan2(h.fwd[0], h.fwd[2]), h.look, h.batch, 1 + i));
       }
     },
     /** The keepers and the horses, for the host's flats. */

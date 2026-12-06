@@ -82,10 +82,18 @@ test('Better Hands keeps the gauntlet\'s cuff: a forearm-only part draws its for
   ] });
   assert.equal(whole.pieces.filter((p) => p.slot === 'hand').length, 2);
   assert.equal(cuff.pieces.filter((p) => p.slot === 'gauntlet').length, 0, 'the hand shapes stay with the donor');
-  // and the gauntlet substitution pushes each side's original as that part, beside the donor
-  const src = rd('src/combat/fpArm.js');
-  assert.match(src, /const originalForearm = \{[^}]*forearmShapesOnly: true \}/);
-  assert.equal(src.match(/partBytes\.push\(originalForearm\)/g)?.length, 2, 'the side that loads the donor and the side that reuses it');
+});
+
+test('a failed glove donor keeps the complete original on the equipped side only', async () => {
+  const native = { slot: 'right glove', bones: ['right hand'], bytes: f('armhand.nif') };
+  const skeletonBytes = f('armskel.nif');
+  const original = await assembleFirstPersonArm({ skeletonBytes, parts: [native] });
+  const attempted = await assembleFirstPersonArm({
+    skeletonBytes, parts: [{ ...native, gloveDonor: new Uint8Array() }],
+  });
+  assert.ok(original.pieces.length);
+  assert.deepEqual(attempted.pieces.map(p => [p.bone, p.indices]), original.pieces.map(p => [p.bone, p.indices]));
+  assert.ok(attempted.pieces.every(p => p.bone.toLowerCase() === 'right hand'));
 });
 
 test('SHIELD-GUARD: the fists behind a shield stand as a one-hander does; the blows stay the fists\'', () => {
@@ -2254,17 +2262,22 @@ test('a chain hip panel can layer over a whole trouser mesh without dropping its
 
 test('the Westly blacksmith shirt uses donors from the torso and both arms', () => {
   const id = 'war_blacksmith_shirt01d';
-  const { adds } = composeWornArmor({
+  const options = {
     pieces: [{ kind: 'clothing', name: 'Short Shirt', mwRecord: id }],
     clothes: [{ id, type: 2, model: 'ground.nif', parts: [
       { part: ARMO_PART.findIndex(({ name }) => name === 'left forearm'), male: 'war_blksmth_01mdshrt' },
     ] }],
     armors: [],
     bodyPool: [{ id: 'war_blksmth_01mdshrt', model: 'shirt.nif' }],
-  });
+  };
+  const { adds } = composeWornArmor(options);
   assert.deepEqual(adds.map(({ partName, fitBothSides, fitBodySlots }) => [partName, fitBothSides, fitBodySlots]), [
     ['left forearm', true, ['neck', 'chest', 'groin', 'upperarm', 'forearm', 'wrist']],
   ]);
+  const steelGloves = { kind: 'armor', templateIndex: ARMOR_ENUM.Gauntlets, material: ARMOR_MATERIAL.Steel };
+  const layered = composeWornArmor({ ...options, pieces: [...options.pieces, steelGloves] });
+  assert.ok(layered.adds.some(row => row.fitBothSides && row.thirdPersonOnly));
+  assert.ok(fpWornAdds(layered.adds).every(row => !row.fitBothSides));
 });
 
 test('paired Westly trousers and boots leave ankle coverage to their bound meshes', () => {

@@ -8,7 +8,7 @@
 // the pool's 3D horse draws no billboard either).
 //
 //  - ONE MANAGER A HOST (`createStandingHorses`): a frame `begin`s with the lane's rig (player/mwView.js
-//    mwViewHorseRig - null off the lane), the host `offer`s each standing horse it walks (a key object of its own, the
+//    mwViewHorseRig - null until ready), the host `offer`s each standing horse it walks (a key object of its own, the
 //    feet, the heading, the look, the billboard), and `end` stands the nearest STANDING_HORSES_MAX within
 //    STANDING_HORSE_RANGE - one already standing held by STANDING_HORSE_HOLD, so a horse on the cut's edge does not
 //    stand and fall frame by frame - posing only the ones in the view; `draw` draws them
@@ -29,9 +29,9 @@ import { poseWhereSeen } from './horseView.js'; // HORSE-VIEW II: the pool's law
 import { lensOf } from '../net/peer/peerBodies.js';
 import { ANIMALS_ARCHIVE, ANIMAL_SOUND_BY_RECORD, SOUND } from '../systems/soundClips.js';
 
-/** The most standing horses a host stands in 3D at once, nearest first (a town's square holds a handful). */
-export const STANDING_HORSES_MAX = 8;
-/** Standing horses stay as 3D meshes at every distance. The count is bounded below, so there is no need to swap distant horses to pixelated billboards. */
+/** The default uses 3D for every streamed horse. Hosts can still supply a finite budget. */
+export const STANDING_HORSES_MAX = Infinity;
+/** Standing horses stay as 3D meshes at every distance. */
 export const STANDING_HORSE_RANGE = Infinity;
 /** A horse already standing keeps its place this much past the cut (npcBodies.js NPC_BUDGET_HYSTERESIS's law). */
 export const STANDING_HORSE_HOLD = 1.15;
@@ -134,7 +134,7 @@ export function createStandingHorses({
         offers[i].key = null;
         offers[i].batch = null;
       } // no stale hold on a horse gone
-      live.sort((a, b) => a.d2 - b.d2);
+      if (Number.isFinite(max)) live.sort((a, b) => a.d2 - b.d2);
       let standing = 0;
       for (const o of live) {
         const want = !!rig && standing < max && o.d2 <= range * range;

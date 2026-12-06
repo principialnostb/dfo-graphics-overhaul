@@ -208,6 +208,8 @@ With greaves or footwear, the exposed leg sections and the fitted armour bend fr
 
 The town watch wears a shirt and one-piece trousers under its steel plates. A fold on the inside of a knee can be closer to the opposite shin. Trouser vertices with leg skin weights follow their own greave and boot during fitting. The waist fits under the actual metal panels of an armoured skirt. Include the watch's underclothes when checking the kit in motion.
 
+A glove can extend beyond the hand slot into a surviving sleeve. The equipment fit samples the loaded armour surface on each arm and tucks cloth only where that surface overlaps it. A sleeve in a whole shirt follows its own arm's bone weights. Armour at that shirt's attachment can reserve skin while leaving the shirt's torso and both sleeves in the third-person model. The neutral fit and body-shape variants bake the overlap clearance into the source before animation, including on the NPC and fitting-room paths.
+
 The brigandine fits its lower panels against the wearer's hips when assembled and when proportions change. The skin below its open hem keeps its own geometry. The barbarian breeches and boots share their authored skinning throughout the knee bend.
 
 The light armour and mail from Roleplay & Realism Items use the fitting and slot priority of their corresponding body part. When a single boot or gauntlet is worn, connected skin sections share the same reference pose and their lighting normals meet at the seam.

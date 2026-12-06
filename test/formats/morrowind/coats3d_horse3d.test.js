@@ -209,6 +209,8 @@ test('COATS3D THE ONE DYE: a texel of the 3D horse takes exactly the colour a sp
     if (!look) { assert.equal(recolorHorseTexels(BODY, look, MAP), BODY, 'the bay as drawn is no pass at all'); continue; }
     const tex = recolorHorseTexels(BODY, look, MAP);
     for (const i of probe) {
+      const along = MAP.planes[i * 9] % 37.3;
+      if (along < .22 && MAP.up[i] > .68 && MAP.planes[i * 9 + 5] > .2) continue;
       const one = { width: 1, height: 1, colors: Uint8Array.from(at(BODY, i)) };
       assert.deepEqual(at(tex, i), at(recolorHorse(one, look, { tack: false }), 0), `coat ${coat} seed ${seed}: texel ${i}`);
     }
@@ -330,7 +332,7 @@ test('COATS3D the seat and the draws: the seat rides the Spine\'s stride over th
   assert.equal(r.worldDraws.length, 1, 'alone: the posed 3D horse stays in the world mesh pass at every distance');
   assert.equal(r.sprites.length, 0, 'no finite-resolution sprite target to pixelate or compress the horse');
   assert.equal(rig.drawFirstPerson(h, { clientWidth: 900, clientHeight: 600 }, { proj: new Float32Array(16), view: new Float32Array(16) }), true);
-  assert.deepEqual([r.sprites.at(-1).pw, r.sprites.at(-1).ph, r.overlays], [300, 200, 1], 'first person: the screen at the arm\'s dial, laid over it');
+  assert.deepEqual([r.sprites.at(-1).pw, r.sprites.at(-1).ph, r.overlays], [900, 600, 1], 'first person with NPC pixelation off uses the screen resolution');
   const pic = rig.picture(h, [0, 0, 0], 0, 3);
   assert.equal(h.scale, 3); assert.ok(pic.box.halfH > 3, 'grown about its feet under the travel view');
 });
@@ -384,15 +386,14 @@ test('COATS3D one picture, rider and horse: the union of the two boxes holds bot
 test('COATS3D by source: the view keeps the saddle and lifts RIDE-POV astride; the hosts hand it the horse and the body the saddle; the riding sprite stands down; the peers, the pool and the road ride it; the pass takes the horse in the rider\'s picture', () => {
   const v = rd('src/player/mwView.js');
   assert.match(v, /saddled = !!state\.riding && stepOwnHorse\(state\.horse, feet, yaw, state\.dt \?\? 0\);\n[^\n]*\n\s*mounted = !!state\.riding && !saddled && !onDragon;/, 'RIDE-POV holds the head only off a 3D horse (PIN MOVED, DRAGON-POV: and off a dragon)');
-  assert.match(v, /horseRig\?\.tick\(\);\n\s*if \(!state\.riding\) dropOwnHorse\(\);\n\s*\/\/ EOTB4: the other lane/, 'AUDIT A2/A11: the dye every frame, on foot as mounted, before either lane; my horse let go off its back');
-  assert.match(v, /dropOwnHorse\(\);\n\s*saddled = false; \/\/ the sprite lane's rider is its own picture/, 'and on the sprite lane');
+  assert.match(v, /horseRig\?\.tick\(\);\n\s*if \(!state\.riding\) dropOwnHorse\(\);/, 'AUDIT A2/A11: the dye every frame, on foot as mounted, before either lane; my horse let go off its back');
   assert.match(v, /ownSink = fpEye && feet \? Math\.max\(0, RIDE_EYE_HEIGHT - \(fpEye\[1\] - feet\[1\]\) - SINK_SLACK\) : 0;/, 'AUDIT A8: the horse under the eye - sunk with a swimming rider, rising under a mount');
   assert.match(v, /feet\[1\] - ownSink \* grow,/);
-  assert.match(v, /if \(!horse \|\| !horseRig\?\.ready\(\) \|\| !feet \|\| !fpArm\.canThirdPerson\(\)\) \{\n\s*dropOwnHorse\(\);\n\s*return false;\n\s*\}/, 'no horse, no rig or no Morrowind body: RIDE-POV as it stood');
+  assert.match(v, /if \(!horse \|\| !horseRig\?\.ready\(\) \|\| !feet\) \{\n\s*dropOwnHorse\(\);\n\s*return false;\n\s*\}/, 'no horse, no rig or no Morrowind body: RIDE-POV as it stood');
   assert.match(v, /export const mwViewSaddle = \(\) => \(saddled \? ownSaddle : null\);/);
-  assert.match(v, /export function mwViewHorseRig\(\) \{\n\s*return horseRig\?\.ready\(\) && !eotbLane\(\) && fpArm\.canThirdPerson\(\) \? horseRig : null;/, 'the world\'s horses 3D on the Morrowind lane alone');
-  assert.match(v, /return fpArm\.drawThird\(canvas, \{\n\s*proj,\n\s*view,\n\s*eye,\n\s*feet,\n\s*yaw,\n\s*grow: face\?\.grow > 1 \? face\.grow : 1,\n\s*up: face\?\.up \?\? null,\n\s*horse,\n\s*conceal: ghostSelfVeil\(\),[^\n]*\n\s*\}\);/);
-  assert.match(v, /if \(saddled && ownSaddle\)\n\s*feet = \[feet\[0\], feet\[1\] \+ Math\.max\(0, ownSaddle\.seat\[1\] - feet\[1\] - SEAT_PELVIS_HEIGHT \* heightScale\), feet\[2\]\];\n\s*const eye = mwCamera\.eye\(\{ fpEye, feet,/, 'the third-person camera about the rider\'s head');
+  assert.match(v, /export function mwViewHorseRig\(\) \{\n\s*return horseRig\?\.ready\(\) \? horseRig : null;/, 'the world\'s horses 3D on the Morrowind lane alone');
+  assert.match(v, /return fpArm\.drawThird\(canvas, \{\n\s*proj,\n\s*view,\n\s*eye,\n\s*feet,\n\s*yaw,\n\s*grow: face\?\.grow > 1 \? face\.grow : 1,\n\s*up: face\?\.up \?\? null,\n\s*horse,\n(?:\s*who: 'player',\n)?\s*conceal: ghostSelfVeil\(\),[^\n]*\n\s*\}\);/);
+  assert.match(v, /if \(saddled && ownSaddle\)\n\s*feet = \[feet\[0\], feet\[1\] \+ Math\.max\(0, ownSaddle\.seat\[1\] - feet\[1\] - SEAT_PELVIS_HEIGHT \* heightScale\), feet\[2\]\];\n[^]*?const eye = mwCamera\.eye\(\{\s*fpEye,\s*feet,/, 'the third-person camera about the rider\'s head');
   for (const h of ['world', 'exterior']) {
     const s = rd(`src/scenes/${h}.js`);
     assert.match(s, /horse: player\.transportMode === TRANSPORT_MODES\.Horse \? \{ look: ownMountLook\(riddenHorseLook\(playerEntity\.items \?\? \[\]\)\), slow: player\.slowRide \} : null,/, `${h}: the horse, never the cart, in its look (PIN MOVED, HORSE-WALK: and the motor's slow ride, which holds it under the gallop; STOREFRONT: my mount look over it)`);
@@ -404,7 +405,7 @@ test('COATS3D by source: the view keeps the saddle and lifts RIDE-POV astride; t
   assert.match(rd('src/player/mountRig.js'), /if \(isHorseRide\(player\.transportMode\) && !ridePaused && !mwViewHides\(\)\.horse && mwViewDrawSaddle\([^\n]*\)\) return r;\n\s*if \(art && isHorseRide/, 'the 3D horse in the riding sprite\'s place, which stands down');   // PIN MOVED (DRAGON5): a horse ride's alone - a dragon's rider sees its saddle (isHorseRide)
   const fp = rd('src/combat/fpArm.js');
   assert.match(fp, /if \(cam && cam\.saddle\) \{ climbLast = null; return thirdSaddle\(cam\); \}/);
-  assert.match(fp, /drawBodyPicture\(renderer, canvas, thirdMesh, model, \{ \.\.\.u, anchor: horse\.box\.anchor, hitFlash, conceal, up, fx, also: \[\{ mesh: horse\.mesh, model: horse\.model \}\], glowLook: padLooks \}/);   // PIN MOVED (WEAPON-GLOW1, AUDIT MW-3): and the held weapon's glow, whose outline the rider's picture is padded for   // PIN MOVED (TWO-HANDS x WEAPON-GLOW1): the pad's looks - the held weapon's and a pair's left blade's   // PIN MOVED (BODY-CROP x MW-DETAIL, 2026-10-22): through drawBodyPicture
+  assert.match(fp, /drawRigSpriteBox\(renderer, canvas, thirdMesh, groundedModel, \{ \.\.\.u, anchor: horse\.box\.anchor, hitFlash, conceal, up, fx, also: \[\{ mesh: horse\.mesh, model: horse\.model \}\], glowLook: padLooks \}/);   // PIN MOVED (WEAPON-GLOW1, AUDIT MW-3): and the held weapon's glow, whose outline the rider's picture is padded for   // PIN MOVED (TWO-HANDS x WEAPON-GLOW1): the pad's looks - the held weapon's and a pair's left blade's   // PIN MOVED (BODY-CROP x MW-DETAIL, 2026-10-22): through drawBodyPicture
   const r = rd('src/render/renderer.js');
   assert.match(r, /this\.drawCharacter\(mesh, modelMatrix\);\n\s*if \(also\) for \(const o of also\) this\.drawCharacter\(o\.mesh, o\.model\);/, 'the lone pass');
   assert.match(r, /this\.drawCharacter\(it\.mesh, it\.model\);\n\s*if \(it\.also\) for \(const o of it\.also\) this\.drawCharacter\(o\.mesh, o\.model\);/, 'and the batch\'s tiles');

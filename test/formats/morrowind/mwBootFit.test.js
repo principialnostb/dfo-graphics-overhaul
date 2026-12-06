@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AFFINE_IDENTITY } from '../../../src/formats/morrowind/mwAffine.js';
-import { bakeSourceDisplacement, fitThighPlates, fitTrouserCalves, fitTrouserHips, fitTrousersUnderGreaves, tuckTrouserCuffs } from '../../../src/formats/morrowind/mwBootFit.js';
+import { armClothingSlots, bakeSourceDisplacement, fitThighPlates, fitTrouserCalves, fitTrouserHips, fitTrousersUnderGreaves, tuckArmClothing, tuckTrouserCuffs } from '../../../src/formats/morrowind/mwBootFit.js';
 import { placeNormalsAtBone } from '../../../src/formats/morrowind/mwBonePlacement.js';
 import { prepareEquipmentFit, preparedEquipmentSources } from '../../../src/formats/morrowind/mwPreparedEquipmentFit.js';
 import { poseEquipmentMorph } from '../../../src/formats/morrowind/mwEquipmentFit.js';
@@ -27,6 +27,31 @@ function rig(boot, pants) {
 }
 
 const worn = [{ slot: 'boot', legWear: 'footwear' }, { slot: 'pants', legWear: 'trousers' }];
+
+test('armour tucks the sleeve on its own side only where its cuff has a surface', () => {
+  const cuff = tube('left glove', 12, 24, 5);
+  cuff.indices = cuff.indices.slice(0, 12);
+  const shirt = tube('one-piece shirt', 6, 18, 8);
+  shirt.batch = { skin: { bones: [
+    { name: 'bip01 l forearm', indices: [0, 8, 12], weights: [1, 1, 1] },
+    { name: 'bip01 r forearm', indices: [9], weights: [1] },
+  ] } };
+  const arm = rig(cuff, shirt);
+  arm.skeleton.byName.set('bip01 l upperarm', 'calf');
+  arm.skeleton.byName.set('bip01 l hand', 'foot');
+  const rows = [
+    { slot: cuff.slot, partName: 'left hand', piece: { kind: 'armor' } },
+    { slot: shirt.slot, partName: 'cuirass', piece: { kind: 'clothing' } },
+  ];
+  const slots = armClothingSlots(rows);
+  assert.equal(tuckArmClothing({ ...arm, pieces: [shirt] }, rows, slots), false, 'unbound cuff');
+  const before = shirt.positions.slice();
+  assert.ok(tuckArmClothing(arm, rows, slots));
+  assert.ok(shirt.positions[25] < 5);
+  for (const vertex of [0, 9, 12]) {
+    assert.deepEqual(shirt.positions.slice(vertex * 3, vertex * 3 + 3), before.slice(vertex * 3, vertex * 3 + 3));
+  }
+});
 
 test('a folded trouser leg tucks into its own plate and boot even when the other joint is closer', () => {
   for (const boot of [false, true]) {

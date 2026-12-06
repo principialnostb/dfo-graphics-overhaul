@@ -12,7 +12,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
-import { createHorseRig } from '../../../src/world/horseRig.js';
+import { drawHorseBillboards, rememberHorseBillboard, releaseHorseBillboard } from '../../../src/render/horseBillboards.js';
+import { createHorseRig, horseRigFor } from '../../../src/world/horseRig.js';
 import { createRoadTeams } from '../../../src/world/road/roadTeams.js';
 import { createStandingHorses } from '../../../src/world/standingHorses.js';
 import { fieldOfView } from '../../../src/ui/viewSettings.js';
@@ -35,15 +36,15 @@ function recordingRenderer() {
     queueCharacterSprite: (it) => { r.log.push({ drawn: it.mesh }); },
     beginCharacterSpriteBatch: () => r.log.push({ bind: true }), flushCharacterSpriteBatch: () => {},
     characterSpriteBatchOpen: true, retroImageSpan: null,
-    drawCharacter: () => {}, renderCharacterSprite: () => ({}), drawCharacterSpriteQuad: () => {}, drawScreenOverlayQuad: () => {},
+    drawCharacter: (mesh) => { r.log.push({ drawn: mesh }); }, renderCharacterSprite: () => ({}), drawCharacterSpriteQuad: () => {}, drawScreenOverlayQuad: () => {},
     createBillboardBatch: (archive, record) => ({ archive, record, origin: [0, 0, 0] }), destroyBillboardBatch() {},
   });
 }
 const uploadsOf = (r, mesh) => r.log.filter((x) => x.up === mesh).length;
 const meshesInOrder = (r) => [...new Set(r.log.filter((x) => x.up).map((x) => x.up))];
 const kinds = (r) => r.log.filter((x) => !x.bind).map((x) => (x.up ? 'pose' : 'draw'));
-async function rigOn(r) {
-  const rig = createHorseRig({
+async function rigOn(r, makeRig = createHorseRig) {
+  const rig = makeRig({
     renderer: r,
     fetchJson: async () => JSON.parse(rd('src/assets/horse/courser.json')),
     fetchBytes: async (u) => new Uint8Array(readFileSync(new URL(u))),
@@ -60,6 +61,22 @@ const proj = new Float32Array([fy / (1280 / 720), 0, 0, 0, 0, fy, 0, 0, 0, 0, -1
 const LOOK_NZ = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);   // the eye at the origin, down -z
 const LOOK_PZ = new Float32Array([-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1]);   // turned round: down +z
 const EYE = [0, 0, 0];
+
+test('classic horse flats are replaced at all placements in a grouped billboard batch', async () => {
+  const r = recordingRenderer();
+  Object.assign(r, { gl: { canvas }, _camPos: EYE, _proj: proj, _view: LOOK_NZ });
+  await rigOn(r, ({ renderer, ...opts }) => horseRigFor(renderer, opts));
+  const horses = { archive: 201, record: 1, origin: [0, 0, -6] };
+  const otherAnimal = { archive: 201, record: 2 };
+  rememberHorseBillboard(horses, [[-1, 0, 0], [1, 0, 0]]);
+  rememberHorseBillboard(otherAnimal, [[0, 0, -6]]);
+  r.log.length = 0;
+  assert.deepEqual(drawHorseBillboards(r, [horses, otherAnimal]), [otherAnimal]);
+  assert.equal(r.log.filter(entry => entry.drawn).length, 2);
+  const meshes = meshesInOrder(r);
+  releaseHorseBillboard(horses);
+  assert.ok(meshes.every(mesh => !mesh.skin.tex));
+});
 
 /** The road's teams on the Morrowind lane (the real rig), and one host frame: their sync (the frame's eye `eye`) and
  *  the body pass's 3D horses through `view` (and `p` the pass's projection, `passEye` its eye). */
@@ -222,8 +239,13 @@ test('HORSE-VIEW II the standing horses\' cadence: in the view each is posed on 
   };
   assert.deepEqual(posedOn(12), [12, 6, 4, 4], '5 m every frame; 24 m along the ground every second; 55 m every third');
   s.r.log.length = 0;
-  const on = (m) => { const out = []; let f = -1; for (const x of s.r.log) { if (x.bind) f++; if (x.up === m) out.push(f); } return out; };
-  for (let f = 0; f < 6; f++) s.frame(list, LOOK_NZ);
+  const samples = [];
+  for (let f = 0; f < 6; f++) {
+    const begin = s.r.log.length;
+    s.frame(list, LOOK_NZ);
+    samples.push(s.r.log.slice(begin));
+  }
+  const on = m => samples.map((entries, f) => entries.some(x => x.up === m) ? f : -1).filter(f => f >= 0);
   assert.notDeepEqual(on(meshes[2]), on(meshes[3]), 'two at one distance on different frames (each its phase)');
   list[2][1] = [-1, 0, -58]; list[3][1] = [1, 0, -58];   // within STANDING_HORSE_RANGE
   const glass = perspective(glassFov(fieldOfView(), 8), 1280 / 720, 0.1, 1000);

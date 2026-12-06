@@ -5,6 +5,7 @@ import { pondSoilLayer, MAX_GROUND_LAYERS } from './pondSoilTexture.js';
 import { groundFinishGlsl } from './groundFinishGlsl.js';
 import { FOUNTAIN_WATER_GLSL } from './fountainWaterGlsl.js';
 // @ts-check
+import { rememberHorseBillboard, releaseHorseBillboard, drawHorseBillboards } from './horseBillboards.js';
 import { rememberCampfireBatch, releaseCampfireBatch, drawCampfireBillboards } from './campfireBillboards.js';
 import { acquireTreasureModel, drawTreasurePiles, releaseTreasureModel, releaseTreasurePile } from './treasurePiles.js';
 import { drawGroundLoot, releaseLootModel } from './groundLootModels.js';
@@ -7649,7 +7650,7 @@ void main() { vec4 t = texture(uTex, vUV); if (t.a < 0.5) discard; outColor = ve
     // IDLER-STICKY: `_shIdler`, a flat whose look changed where it stands - a mover for good (shadowPass.js), born undefined.
     // MWNPC5b: `castOnly` - a foe standing in its Morrowind body: the billboard draws nothing, born undefined (MWNPC16: and
     // casts nothing - the body casts its own shape, shadowPass.js recordCharacter).
-    return rememberCampfireBatch({
+    const batch = rememberCampfireBatch({
       vao, indexCount: count * 6, archive, record, size, buffers, origin: null, frame: null, bounds, _quads: count, _dyn: !!dynamic,
       _arena: arena, _q0: q0, _ibOff: q0 * BB_QUAD_INDEX_BYTES,
       _treeRanges: scales && !dynamic ? farTreeRanges(verts, count) : null,
@@ -7662,6 +7663,8 @@ void main() { vec4 t = texture(uTex, vUV); if (t.a < 0.5) discard; outColor = ve
       _shRec: undefined, _shFlip: undefined, _shDyn: undefined, _shSway: undefined, _shMovedAt: undefined, _shId: undefined,
       _shAnim: undefined, _shIdler: undefined,
     }, centers);
+    rememberHorseBillboard(batch, centers);
+    return batch;
   }
 
   /**
@@ -7688,6 +7691,7 @@ void main() { vec4 t = texture(uTex, vUV); if (t.a < 0.5) discard; outColor = ve
     if (!count) return false;
     batch._treeRanges = null;   // A partial VBO move can leave an old tail behind.
     rememberCampfireBatch(batch, centers.slice(0, count));
+    rememberHorseBillboard(batch, centers, count);
     const verts = (batch._moveScratch && batch._moveScratch.length >= count * 20)
       ? batch._moveScratch
       : (batch._moveScratch = new Float32Array(count * 20));
@@ -7745,6 +7749,7 @@ void main() { vec4 t = texture(uTex, vUV); if (t.a < 0.5) discard; outColor = ve
     if (!batch) return;
     if (batch.villageShrubs) releaseVillageShrubFlat(this,batch);
     releaseFlyingPose(this,batch);
+    releaseHorseBillboard(batch);
     releaseCampfireBatch(batch);
     releaseTreasurePile(this, batch);
     releasePlacedFurnishing(this, batch, releaseTreasureModel);
@@ -7807,6 +7812,7 @@ void main() { vec4 t = texture(uTex, vUV); if (t.a < 0.5) discard; outColor = ve
   destroyBatch(batch) {
     if (batch.villageShrubs) releaseVillageShrubFlat(this,batch);
     releaseFlyingPose(this,batch);
+    releaseHorseBillboard(batch);
     releaseCampfireBatch(batch);
     releaseTreasurePile(this, batch);
     releasePlacedFurnishing(this, batch, releaseTreasureModel);
@@ -9192,6 +9198,7 @@ void main() { vec4 t = texture(uTex, vUV); if (t.a < 0.5) discard; outColor = ve
 
   drawBillboards(batches, camRight, camUp) {
     this._close2D();   // PERF-2D: the baseline back, before anything that needs it
+    batches = drawHorseBillboards(this, batches);
     batches = drawFlyingCreatures(this, batches);
     batches = drawTreasurePiles(this, drawCampfireBillboards(this, batches));
     batches = drawPlacedFurnishings(this, drawGroundLoot(this, batches), acquireTreasureModel, releaseTreasureModel);

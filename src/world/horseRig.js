@@ -118,6 +118,7 @@ export function createHorseRig({
   const looks = new Map(); // code -> { tex, last }
   const asked = new Map(); // code -> the frame it was last asked for: the codes waiting for their dye, oldest first
   let job = null; // { code, out, row }
+  const naturalHair = new Map();
   const hairs = new Map(); // AUDIT-STOREFRONT: mount look -> its mane and tail's texture, made once (four at most)
   const hairAsked = new Set();
   let hairJob = null; // { mount, out, row }
@@ -177,8 +178,24 @@ export function createHorseRig({
 
   /** AUDIT-STOREFRONT: the mane and tail's texture in mount look `mount` - asked for when it is not up, the art's
    *  meanwhile and for a look that keeps its black. */
-  function hairTexOf(mount) {
-    if (!dyesPoints(mount)) return hairTex;
+  function hairTexOf({ mount, coat, seed }) {
+    if (!dyesPoints(mount)) {
+      // Flaxen chestnuts, silver greys and golden palominos share three textures.
+      if ((coat !== 1 || seed % 3 !== 1) && coat !== 3 && coat !== 6) return hairTex;
+      let tex = naturalHair.get(coat);
+      if (!tex) {
+        const color = coat === 3 ? [191, 186, 178] : coat === 1 ? [160, 123, 80] : [232, 210, 156];
+        const data = hairImg.data.slice();
+        for (let i = 0; i < data.length; i += 4) {
+          if (!data[i + 3]) continue;
+          const light = Math.min(1, .32 + (data[i] + data[i + 1] + data[i + 2]) / 330);
+          for (let channel = 0; channel < 3; channel++) data[i + channel] = Math.round(color[channel] * light);
+        }
+        tex = renderer.createCharacterTexture(rgbaMips(hairImg.width, hairImg.height, data));
+        naturalHair.set(coat, tex);
+      }
+      return tex;
+    }
     const have = hairs.get(mount);
     if (have) return have;
     if (hairJob?.mount !== mount) hairAsked.add(mount);
@@ -307,7 +324,7 @@ export function createHorseRig({
     else h.stale = true;
     h.look = horseLookCode(horseLookOfCode(look | 0));
     h.mesh.ranges[0].tex = lookTex(h.look);
-    const hair = hairTexOf(horseLookOfCode(h.look).mount);
+    const hair = hairTexOf(horseLookOfCode(h.look));
     for (let i = 0; i < h.mesh.ranges.length; i++) if (stream.ranges[i].texture === 'hair') h.mesh.ranges[i].tex = hair;
     return place(h, feet, yaw);
   }

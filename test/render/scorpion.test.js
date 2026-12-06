@@ -29,27 +29,22 @@ test('each scorpion gesture reaches contact on the classic damage marker', () =>
   }
 });
 
-test('the scorpion moves through anticipation before the damage event', () => {
-  for (const [variant, contactFrame, endFrame] of [[0,20,41],[1,20,41],[2,24,49]]) {
-    const contact = contactFrame/30;
+test('the scorpion anticipates, reaches its drawn contact on the base tick, and recovers', () => {
+  for (const [variant, contactFrame] of [[0, 20], [1, 20], [2, 24]]) {
     const m = new MobileUnit(MOBILE_GIANT_SCORPION, ENEMY_BASICS[MOBILE_GIANT_SCORPION], () => 4, () => .5);
     m.meleeSeq = variant;
     m._change('attack');
     const foe = { mobile: m };
     const first = scorpionPose(foe, 0).frame;
-    const tick = dt => m.update(dt, {}, 0, [0,0,0], [0,0,5]);
-    tick(.06);
-    const moving = scorpionPose(foe, 60).frame;
-    assert.ok(moving > first && moving < first+m.groundKeys[1]);
-    tick(contact-.061);
-    assert.equal(m.meleeSeq, variant);
-    tick(.0011);
-    assert.equal(m.meleeSeq, variant+1);
-    assert.ok(Math.abs(scorpionPose(foe, contact*1000).frame - first-contactFrame) < .02);
-    tick((endFrame-contactFrame)/30-.002);
-    assert.equal(m.state, 'attack');
-    assert.equal(m.meleeSeq, variant+1);
-    tick(.003);
+    for (let tick = 1; tick <= 72; tick++) {
+      m.update(1/120 + 1e-8, {}, 0, [0,0,0], [0,0,5]);
+      assert.equal(m.meleeSeq, variant + Number(tick >= 24));
+      if (tick === 6) {
+        const moving = scorpionPose(foe, 50).frame;
+        assert.ok(moving > first && moving < first + m.groundKeys[1]);
+      }
+      if (tick === 24) assert.ok(Math.abs(scorpionPose(foe, 200).frame - first - contactFrame) < .001);
+    }
     assert.equal(m.state, 'idle');
   }
 });

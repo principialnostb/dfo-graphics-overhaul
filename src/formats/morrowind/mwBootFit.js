@@ -1,7 +1,7 @@
 import { affineMul } from './mwAffine.js';
 import { mat33Apply } from './mwNifMesh.js';
 import { skinPost } from './mwSkin.js';
-import { invert33 } from './mwSkinTransfer.js';
+import { equipmentBoneSide, invert33 } from './mwSkinTransfer.js';
 import { rebuildNormals } from './mwCloakPhysics.js';
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -46,7 +46,7 @@ function bootShaft(boots, calf, foot, wholeTrousers) {
   // The poleyn can extend above the shaft on just one side of the knee.
   // Read its actual faces there so skin remains behind the open back.
   const capDepth = Math.ceil(height * 0.4);
-  const cap = legRings(boots, point => {
+  const cap = limbRings(boots, point => {
     const local = toCalf(point);
     local[0] += capDepth;
     return local;
@@ -56,16 +56,76 @@ function bootShaft(boots, calf, foot, wholeTrousers) {
 
 // A loose trouser leg can cross the other leg's axis even in the bind pose.
 function legSides(piece) {
+  return limbSides(piece, /^bip01 ([lr]) (?:thigh|calf|foot|toe)/i);
+}
+
+function limbSides(piece, limb) {
   const bones = piece.batch?.skin?.bones;
   if (!bones) return null;
   const sides = new Float32Array(piece.positions.length / 3);
   for (const bone of bones) {
-    const side = /^bip01 ([lr]) (?:thigh|calf|foot|toe)/i.exec(bone.name ?? '')?.[1];
+    const side = limb.exec(bone.name ?? '')?.[1];
     if (!side) continue;
     const sign = side.toLowerCase() === 'l' ? -1 : 1;
     for (let i = 0; i < bone.indices.length; i++) sides[bone.indices[i]] += sign * bone.weights[i];
   }
   return sides;
+}
+
+const ARM_LAYER_SLOTS = /^(left|right) (?:hand|wrist|forearm|upper arm|pauldron)$/;
+
+export function armClothingSlots(wornAdds) {
+  if (!wornAdds.some(row => row.piece?.kind === 'armor' && ARM_LAYER_SLOTS.test(row.partName))) return new Set();
+  return new Set(wornAdds.filter(row => row.piece?.kind === 'clothing' &&
+    (ARM_LAYER_SLOTS.test(row.partName) || row.partName === 'cuirass')).map(row => row.slot));
+}
+
+export function bakeArmClothingFit(arm, wornAdds, slots = armClothingSlots(wornAdds)) {
+  if (!slots.size) return;
+  const cloth = arm.pieces.filter(piece => slots.has(piece.slot));
+  const before = cloth.map(piece => piece.positions.slice());
+  if (tuckArmClothing(arm, wornAdds, slots)) {
+    for (const [i, piece] of cloth.entries()) Object.assign(piece, bakeSourceDisplacement(arm, piece, before[i], piece.normals));
+  }
+}
+
+/** Fit a surviving cloth layer to the shell that actually crosses that arm. */
+export function tuckArmClothing(arm, wornAdds, clothingSlots) {
+  if (!clothingSlots.size) return false;
+  const bone = name => arm.mats.get(arm.skeleton.byName.get('bip01 ' + name));
+  const arms = ['left', 'right'].flatMap((side) => {
+    const slots = new Set(wornAdds.filter(row => row.piece?.kind === 'armor' &&
+      ARM_LAYER_SLOTS.test(row.partName) && row.partName.startsWith(side + ' ')).map(row => row.slot));
+    const shells = arm.pieces.filter(piece => slots.has(piece.slot) && !piece.material?.alphaBlend);
+    if (!shells.length) return [];
+    const upper = bone(side[0] + ' upperarm'), hand = bone(side[0] + ' hand');
+    const inverse = upper && invert33(upper.a);
+    if (!inverse || !hand) return [];
+    const local = point => mat33Apply(inverse, ...subtract(point, upper.t));
+    const length = local(hand.t)[0];
+    if (length <= 0) return [];
+    return [{ side, upper, local, rings: limbRings(shells, local, Math.ceil(length + 4), 16) }];
+  });
+  let fitted = false;
+  for (const piece of arm.pieces) {
+    if (!clothingSlots.has(piece.slot)) continue;
+    const weights = limbSides(piece, /^bip01 ([lr]) (?:upperarm|forearm|hand|finger)/i);
+    const attachedSide = equipmentBoneSide(piece.slot);
+    fitted = moveVertices(arm, piece, (point, vertex) => {
+      const weight = weights?.[vertex] ?? 0;
+      const side = weight < -0.2 ? 'left' : weight > 0.2 ? 'right' : attachedSide;
+      const fit = arms.find(candidate => candidate.side === side);
+      if (!fit) return null;
+      const [x, y, z] = fit.local(point), radius = Math.hypot(y, z);
+      const ring = fit.rings[Math.floor(x)];
+      if (!ring?.length || radius < 0.5) return null;
+      const shell = limbSurfaceRadius(ring, x, y / radius, z / radius);
+      if (shell < 1.25 || radius <= shell - 0.85) return null;
+      const scale = (shell - 0.85) / radius - 1;
+      return mat33Apply(fit.upper.a, 0, y * scale, z * scale);
+    }, true) || fitted;
+  }
+  return fitted;
 }
 
 function cuffTarget(point, shafts, side, wholeTrousers) {
@@ -86,7 +146,7 @@ function cuffTarget(point, shafts, side, wholeTrousers) {
     const radius = Math.hypot(y, z);
     if (radius < 0.5) return null;
     const h = x + shaft.capDepth;
-    const shell = legSurfaceRadius(shaft.cap[Math.floor(h)], h, y / radius, z / radius);
+    const shell = limbSurfaceRadius(shaft.cap[Math.floor(h)], h, y / radius, z / radius);
     if (shell < 2 || radius <= shell - 1.25) return null;
     const scale = (shell - 1.25) / radius - 1;
     return mat33Apply(shaft.calf.a, 0, y * scale, z * scale);
@@ -102,7 +162,7 @@ function cuffTarget(point, shafts, side, wholeTrousers) {
     // Overlapping boot plates can taper inside the shaft's elliptical envelope.
     const r = Math.hypot(newY, newZ), h = x + shaft.capDepth;
     if (r > 1 && h < shaft.cap.length) {
-      const shell = legSurfaceRadius(shaft.cap[Math.floor(h)], h, newY / r, newZ / r);
+      const shell = limbSurfaceRadius(shaft.cap[Math.floor(h)], h, newY / r, newZ / r);
       if (shell > 1.5) {
         const tuck = Math.min(1, Math.max(shell * 0.4, shell - 2) / r);
         newY *= tuck;
@@ -194,7 +254,7 @@ function moveVertices(arm, piece, target, poseOnly = false) {
 
 // Intersect a ray from the thigh axis with the knee surface at the same
 // height. Projecting onto (height, perpendicular) gives barycentric weights.
-function legSurfaceRadius(triangles, height, y, z) {
+function limbSurfaceRadius(triangles, height, y, z) {
   let radius = 0;
   for (const triangle of triangles) {
     if (height < triangle.min || height > triangle.max) continue;
@@ -246,8 +306,8 @@ export function fitThighPlates(arm, wornAdds, { poseOnly = false } = {}) {
       const [x, y, z] = local(point), radius = Math.hypot(y, z);
       if (x < length * 0.45 || radius < 0.5) return null;
       const ny = y / radius, nz = z / radius;
-      const skin = Math.max(legSurfaceRadius(triangles, x, ny, nz), legSurfaceRadius(triangles, x - 2, ny, nz),
-        legSurfaceRadius(triangles, x + 2, ny, nz));
+      const skin = Math.max(limbSurfaceRadius(triangles, x, ny, nz), limbSurfaceRadius(triangles, x - 2, ny, nz),
+        limbSurfaceRadius(triangles, x + 2, ny, nz));
       if (!skin || skin + 1.5 <= radius) return null;
       const clearance = Math.min(length * 0.10, skin + 1.5 - radius);
       const blend = Math.min(1, (x / length - 0.45) / 0.23);
@@ -258,7 +318,7 @@ export function fitThighPlates(arm, wornAdds, { poseOnly = false } = {}) {
   return fitted;
 }
 
-function legRings(pieces, local, count, maxRadius = Infinity) {
+function limbRings(pieces, local, count, maxRadius = Infinity) {
   const rings = Array.from({ length: count }, () => []);
   for (const piece of pieces) {
     const vertices = Array.from({ length: piece.positions.length / 3 }, (_, i) => local(piece.positions.subarray(i * 3, i * 3 + 3)));
@@ -294,8 +354,8 @@ export function fitTrouserCalves(arm, wornAdds, { poseOnly = false } = {}) {
     if (height < 12) return [];
     // The ankle mesh can extend past the foot joint into the heel of a boot.
     const count = Math.ceil(height + (boots.length ? 7 : 1));
-    const rings = legRings(skin.map(piece => piece.calfFitIndices ? { ...piece, indices: piece.calfFitIndices } : piece), local, count, 11);
-    const cloth = legRings(trousers, local, count, 11);
+    const rings = limbRings(skin.map(piece => piece.calfFitIndices ? { ...piece, indices: piece.calfFitIndices } : piece), local, count, 11);
+    const cloth = limbRings(trousers, local, count, 11);
     const enclosed = [];
     // Sample the triangle interiors too. Checking only the trouser vertices
     // misses the strip of calf that can cross a long triangle between them.
@@ -304,9 +364,9 @@ export function fitTrouserCalves(arm, wornAdds, { poseOnly = false } = {}) {
       let push = 0;
       let directions = 0;
       for (const [y, z] of LEG_DIRECTIONS) {
-        const outer = legSurfaceRadius(cloth[x], x, y, z);
+        const outer = limbSurfaceRadius(cloth[x], x, y, z);
         if (outer > 0.8) directions++;
-        const inner = legSurfaceRadius(section, x, y, z);
+        const inner = limbSurfaceRadius(section, x, y, z);
         if (outer > 0.8 && inner > outer - 0.65) push = Math.max(push, inner + 0.65 - outer);
       }
       enclosed[x] = directions === LEG_DIRECTIONS.length;
@@ -316,10 +376,10 @@ export function fitTrouserCalves(arm, wornAdds, { poseOnly = false } = {}) {
     // Keep tracking coverage past the hem only if a closed shaft meets it.
     // Otherwise the whole triangle survives and shows through the tucked cuff.
     if (boots.length && enclosed.some(Boolean)) {
-      const shaft = legRings(boots, local, count, 14);
+      const shaft = limbRings(boots, local, count, 14);
       let overlap = 0;
       for (let x = 0; x < count; x++) {
-        const closed = shaft[x].length && LEG_DIRECTIONS.every(([y, z]) => legSurfaceRadius(shaft[x], x, y, z) > 0.8);
+        const closed = shaft[x].length && LEG_DIRECTIONS.every(([y, z]) => limbSurfaceRadius(shaft[x], x, y, z) > 0.8);
         if (!closed) overlap = 0;
         else if (enclosed[x]) overlap++;
         else if (overlap >= 3) enclosed[x] = true;
@@ -373,7 +433,7 @@ export function fitTrouserCalves(arm, wornAdds, { poseOnly = false } = {}) {
       }
       if (!fit) return null;
       const { candidate, x, y, z, radius } = fit;
-      const surface = legSurfaceRadius(candidate.rings[Math.floor(x)], x, y / radius, z / radius);
+      const surface = limbSurfaceRadius(candidate.rings[Math.floor(x)], x, y / radius, z / radius);
       let clearance = surface ? surface + 0.65 - radius : 0;
       for (let i = Math.max(4, Math.ceil(x - 4)); i < Math.min(candidate.profile.length, x + 4); i++) {
         clearance = Math.max(clearance, candidate.profile[i] * Math.min(1, (4 - Math.abs(x - i)) / 2));
@@ -398,9 +458,9 @@ function chainHemOpening(armour, cloth, rim) {
   let overlap = 0;
   for (let x = Math.max(0, rim - 8); x <= rim; x++) {
     for (const [y, z] of LEG_DIRECTIONS) {
-      const shell = legSurfaceRadius(armour[x], x, y, z);
+      const shell = limbSurfaceRadius(armour[x], x, y, z);
       if (shell < 0.8) continue;
-      const fabric = legSurfaceRadius(cloth[x], x, y, z);
+      const fabric = limbSurfaceRadius(cloth[x], x, y, z);
       if (fabric < 14) overlap = Math.max(overlap, fabric * 0.8 + 0.65 - shell);
     }
   }
@@ -450,12 +510,12 @@ export function fitTrouserHips(arm, wornAdds, { poseOnly = false } = {}) {
   // actual tassets leaves the openings between the metal panels intact.
   const [cx, cy, cz] = pelvis.t;
   const local = ([x, y, z]) => [z - cz + 24, x - cx, y - cy];
-  const rings = legRings(hipPanels, local, 48);
+  const rings = limbRings(hipPanels, local, 48);
   for (const cloth of clothes) {
     fitted = moveVertices(arm, cloth, point => {
       const [h, x, y] = local(point), radius = Math.hypot(x, y);
       if (h < 0 || h >= rings.length || radius < 1) return null;
-      const shell = legSurfaceRadius(rings[Math.floor(h)], h, x / radius, y / radius);
+      const shell = limbSurfaceRadius(rings[Math.floor(h)], h, x / radius, y / radius);
       if (shell < 3 || radius <= shell - 2) return null;
       const shift = (shell - 2) / radius - 1;
       return [x * shift, y * shift, 0];
@@ -489,8 +549,8 @@ export function fitTrousersUnderGreaves(arm, wornAdds, { poseOnly = false } = {}
       fittings.push({ thigh, local, count, side: boneSide === 'l' ? -1 : 1, rings: null });
       continue;
     }
-    const armour = legRings(plates, local, count);
-    const cloth = legRings(clothes, local, count);
+    const armour = limbRings(plates, local, count);
+    const cloth = limbRings(clothes, local, count);
     const lastCovered = armour.findLastIndex(section => section.length);
     const chain = panels.some(row => row.slot.endsWith(' (imperial_chain_greaves)'));
     // The mail hem can open over the knee while the upper leg keeps its cut.
@@ -509,8 +569,8 @@ export function fitTrousersUnderGreaves(arm, wornAdds, { poseOnly = false } = {}
       const scales = [];
       const margin = 0.65 - opening(height);
       for (const [y, z] of LEG_DIRECTIONS) {
-        const outside = legSurfaceRadius(section, height, y, z);
-        const inside = outside < 0.8 ? 0 : legSurfaceRadius(cloth[height], height, y, z);
+        const outside = limbSurfaceRadius(section, height, y, z);
+        const inside = outside < 0.8 ? 0 : limbSurfaceRadius(cloth[height], height, y, z);
         const clearance = outside - margin;
         const scale = inside > 0 && inside > clearance && inside < 14 ? Math.max(0.35, clearance / inside) : 1;
         scales.push(scale);
@@ -561,7 +621,7 @@ export function fitTrousersUnderGreaves(arm, wornAdds, { poseOnly = false } = {}
       if (!candidate.chain && side && fit.radius > 0.5 && x >= 0 && x < candidate.count) {
         // The outermost fabric hit can belong to the opposite trouser leg.
         // Constrain the actual vertex against its own plate in that direction.
-        const shell = legSurfaceRadius(candidate.armour[Math.floor(x)], x, y / fit.radius, z / fit.radius);
+        const shell = limbSurfaceRadius(candidate.armour[Math.floor(x)], x, y / fit.radius, z / fit.radius);
         if (shell > 1.5) scale = Math.min(scale, Math.max(shell * 0.45, shell - 2.5) / fit.radius);
       }
       if (candidate.chain) {
