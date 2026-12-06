@@ -1,17 +1,11 @@
-// WEATHER2a (Mac, 2026-09-14: "it can rain when theres snow on the ground"): NO RAIN OVER SNOW, ENHANCED LANE.
-// The Chronicles' table (DFU's, digit for digit) rolls rain and thunder in Winter for every climate but the mountains,
-// and the terrain wears its snow archive for the whole of Winter in every climate but a Desert base - so DFU, and the
-// classic lane, draw rain over a white field. The enhanced lane funnels every write of the sim's word through the
-// ground: rain or thunder over a ground that wears snow falls as snow, and the table's own word is kept beside it so
-// the wind's violence is the storm's (a blizzard). The ground's snow law has ONE home (climateSwaps.js groundIsSnowy),
-// which the terrain's archive and the sim both read.
+// WEATHER2a: winter terrain can render rain or thunder as snow. The classic rules still use the rolled phase.
 import '../../modsOff.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   resetWeatherSim, setSnowGroundLaw, snowGroundLawOn, overGround, tickWeather, weatherRespawn, applyClimateWeather,
-  setClimateWeathers, setWeather, restoreWeather, currentWeather, currentWeatherRaw, currentWeatherEnum, WEATHER_ENUM, setWeatherMapLaw,
+  setClimateWeathers, setWeather, restoreWeather, fallingWeather, gameplayWeather, importClimateWeathers, snapshotWeather, currentWeather, currentWeatherRaw, currentWeatherEnum, WEATHER_ENUM, setWeatherMapLaw,
 } from '../../../src/systems/weather/weatherSim.js';
 import { groundIsSnowy, getTerrainGroundArchive, SEASON } from '../../../src/world/climateSwaps.js';
 import { CLIMATES, CLIMATE_BASE_TYPES, getWorldClimateSettings } from '../../../src/formats/mapsFile.js';
@@ -100,14 +94,20 @@ test('WEATHER2a the three writers go through the ground: the day\'s drain, the r
   assert.equal(currentWeatherRaw(), 'sunny', 'reset');
 });
 
-test('WEATHER2a the switch: the enhanced skin and Enhanced Environments, the test seam over it; the classic skin never funnels', () => {
+test('WEATHER2a the switch: both skins can draw snow, and the classic rules keep the recorded rain', () => {
   resetWeatherSim();
   const skin = uiSkin(); const pref = PREF_DEFAULTS.enhancedEnvironments;
   try {
     setUiSkin('enhanced'); setPref('enhancedEnvironments', true);
     assert.equal(snowGroundLawOn(), true);
     setPref('enhancedEnvironments', false); assert.equal(snowGroundLawOn(), false);
-    setPref('enhancedEnvironments', true); setUiSkin('classic'); assert.equal(snowGroundLawOn(), false, '1:1 on the classic skin');
+    setPref('enhancedEnvironments', true); setUiSkin('classic'); assert.equal(snowGroundLawOn(), true);
+    importClimateWeathers(Array(6).fill(WEATHER_ENUM.rain));
+    applyClimateWeather(CLIMATES.Woodlands, WINTER);
+    assert.equal(currentWeather(), 'snow');
+    assert.equal(gameplayWeather(), 'rain');
+    assert.deepEqual(fallingWeather(), { word: 'rain', level: 1, snow: null });
+    assert.equal(snapshotWeather(), 'rain');
     setSnowGroundLaw(true); assert.equal(snowGroundLawOn(), true, 'the seam wins');
     setSnowGroundLaw(false); setUiSkin('enhanced'); assert.equal(snowGroundLawOn(), false);
     setSnowGroundLaw(null); assert.equal(snowGroundLawOn(), true, 'null hands it back to the lane');

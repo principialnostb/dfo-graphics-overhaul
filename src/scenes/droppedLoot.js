@@ -413,9 +413,7 @@ export function createDroppedLoot({ renderer, getTexture, uploadRecordFrame, pic
     const out = [];
     piles.forEach((p) => {
       if (!alive(p) || presented(p)) return;   // PI1: a presented shift-drop is pressed as its item (the layer's own target)
-      const w = p.volume ? Math.max(0.5, p.size.w / 2) : 0.5;
-      const d = p.volume ? Math.max(0.5, p.size.h / 2) : 0.5;
-      out.push({ key: `droppedLoot:${p.id}`, aabb: { min: [p.pos[0] - w, p.pos[1], p.pos[2] - d], max: [p.pos[0] + w, p.pos[1] + 0.6, p.pos[2] + d] }, distance: RAY_DISTANCE, reach: TREASURE_ACTIVATION_DISTANCE });
+      out.push({ key: `droppedLoot:${p.id}`, aabb: { min: [p.pos[0] - 0.5, p.pos[1], p.pos[2] - 0.5], max: [p.pos[0] + 0.5, p.pos[1] + 0.6, p.pos[2] + 0.5] }, distance: RAY_DISTANCE, reach: TREASURE_ACTIVATION_DISTANCE });
     });
     for (const t of physical.targets()) out.push(t);   // PI1: every item standing as itself
     return out;

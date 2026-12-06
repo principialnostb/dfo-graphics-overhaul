@@ -146,7 +146,7 @@ test('static layout geometry distinguishes exact transformed corners, ordering, 
     assert.notDeepEqual(shape(changed).staticRoomGeometry(), first);
   assert.equal(shape({mover:() => [0,0,0]}).staticRoomGeometry(), null);
   const water = shape();
-  water.waterWalkFloor = () => 1;
+  water.surfaceAt = () => ({});
   assert.equal(water.staticRoomGeometry(), null);
   assert.equal(new Collider(() => 0).staticRoomGeometry(), null);
 });

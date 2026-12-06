@@ -287,14 +287,12 @@ function batClip(f, now, batch) {
   if (f.mobile.state === 'attack') return f.mobileType === 1 ? (f.mobile.impBackhand ? 'Backhand' : 'Claw') : 'Swoop';
   const hitAge = now * .001 - f._hfAt;
   if ((hitAge >= 0 && hitAge < .5) || f.mobile.state === 'hurt') return 'Hurt';
-  if (f.mobileType === 1 && f.caster?.windup) return 'CastReady';
   if (f.ai?.inSight && f.ai._dist <= (f.ai.stopDistance ?? 2.25) + .65) return 'Approach';
   return f.mobile.state === 'move' ? 'Pursuit' : 'Hover';
 }
 
 export function batFrame(f, batch, now, clip = batClip(f, now, batch)) {
-  const [first, count] = (f.mobileType === 1 ? impClips : clips)[clip === 'CastReady' ? 'Cast' : clip];
-  if (clip === 'CastReady') return first+(count-1)*(1-f.caster.windup.progress);
+  const [first, count] = (f.mobileType === 1 ? impClips : clips)[clip];
   if (clip !== 'Swoop') batch.batHeld = null;
   if (f.dead) {
     const fall = fallFor(f,batch.batScale ?? 1,now);

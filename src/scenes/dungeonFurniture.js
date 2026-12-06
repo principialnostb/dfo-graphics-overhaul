@@ -221,12 +221,13 @@ export function placeBurialLoot(collider, record, size, marker) {
 export function placeDungeonLoot(renderer, collider, pile, size, floorLanding) {
   const fitted = placeBurialLoot(collider, pile.record, size, pile.pos) ?? placeWorkshopLoot(collider, pile, size);
   const [x, y, z] = pile.pos;
-  const base = fitted?.pos ?? (pile.isFixed
-    ? [x, y - size.h / 2, z] : floorLanding(collider, [x, y + .2, z]));
+  const base = pile.isFixed ? [x, y - size.h / 2, z] : floorLanding(collider, [x, y + .2, z]);
   pile.pos = base;
+  pile.drawPos = fitted?.pos;
   pile.decorYaw = fitted?.yaw;
-  pile.batch = markTreasurePile(renderer.createBillboardBatch(RANDOM_TREASURE_ARCHIVE, pile.record, size, [base]),
-    base, pile.decorYaw, pile.isFixed);
+  const drawAt = pile.drawPos ?? base;
+  pile.batch = markTreasurePile(renderer.createBillboardBatch(RANDOM_TREASURE_ARCHIVE, pile.record, size, [drawAt]),
+    drawAt, pile.decorYaw, pile.isFixed);
 }
 
 function placeWorkshopLoot(collider, pile, size) {

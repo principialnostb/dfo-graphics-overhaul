@@ -37,11 +37,12 @@ export const responseOn = () => modSetting('morrowind-animation', 'MotionDoctrin
 export function createHitResponse({ on = responseOn, now = () => performance.now() / 1000 } = {}) {
   let armLeft = 0, swingAt = -Infinity, swingHits = 0;
   let shakeT = Infinity, shakeAmp = 0, shakeDir = [1, 0];
-  /** @type {WeakMap<object, number>} */
-  const held = new WeakMap();
+  /** @type {WeakMap<object, { until: number, pose: { record: number, frame: number, flip: boolean } }>} */
+  let held = new WeakMap();
+  let shakeTurn = 0;
   const r = {
     /** A landed blow: `foe` struck (its `mobile` the sprite unit), `damage` dealt, `weapon` the striking item. */
-    hit({ foe = null, damage = 0, weapon = null, rolls = Math.random } = {}) {
+    hit({ foe = null, damage = 0, weapon = null, rolls = () => (shakeTurn = (shakeTurn + 0.618033988749895) % 1) } = {}) {
       if (!on() || !(Number(damage) > 0)) return 0;
       const t = now();
       if (t - swingAt > HIT_RESPONSE.swing) { swingAt = t; swingHits = 0; }
@@ -51,7 +52,10 @@ export function createHitResponse({ on = responseOn, now = () => performance.now
       swingHits++;
       armLeft = Math.max(armLeft, beat);
       const unit = foe?.mobile ?? null;
-      if (unit && typeof unit === 'object') held.set(unit, Math.max(held.get(unit) ?? 0, beat));
+      if (unit && foe._mout) {
+        const previous = held.get(unit);
+        held.set(unit, { until: Math.max(previous?.until ?? 0, t + beat), pose: previous?.until > t ? previous.pose : foe._mout });
+      }
       shakeT = 0; shakeAmp = Math.max(shakeAmp * 0.5, lerp(HIT_RESPONSE.shake.deg[0], HIT_RESPONSE.shake.deg[1], heavy) * hard);
       const a = rolls() * 2 * Math.PI; shakeDir = [Math.cos(a) * 0.4, 0.9 + Math.sin(a) * 0.1];   // mostly a nod, a little sideways
       return beat;
@@ -63,13 +67,12 @@ export function createHitResponse({ on = responseOn, now = () => performance.now
       armLeft -= spent;
       return (dt - spent) + spent * HIT_RESPONSE.hold;
     },
-    /** A struck foe's own clock this frame (its sprite's animation): held while its beat lasts. */
-    unitDt(unit, dt) {
-      const left = unit ? held.get(unit) : 0;
-      if (!(left > 0) || !(dt > 0)) return dt;
-      const spent = Math.min(left, dt);
-      if (left - spent > 0) held.set(unit, left - spent); else held.delete(unit);
-      return (dt - spent) + spent * HIT_RESPONSE.hold;
+    /** A brief hold of the last drawn sprite. The unit keeps ticking on the simulation clock. */
+    spritePose(unit, pose) {
+      const previous = held.get(unit);
+      if (previous?.until > now()) return previous.pose;
+      if (previous) held.delete(unit);
+      return pose;
     },
     /** The shake on the look this frame, degrees `[pitch, yaw]` - a smooth decaying sine (zero at rest). */
     shake(dt) {
@@ -80,7 +83,7 @@ export function createHitResponse({ on = responseOn, now = () => performance.now
       const s = Math.sin(2 * Math.PI * HIT_RESPONSE.shake.hz * shakeT) * k;
       return [s * shakeDir[1], s * shakeDir[0]];
     },
-    reset() { armLeft = 0; swingAt = -Infinity; swingHits = 0; shakeT = Infinity; shakeAmp = 0; },
+    reset() { armLeft = 0; swingAt = -Infinity; swingHits = 0; shakeT = Infinity; shakeAmp = 0; shakeTurn = 0; held = new WeakMap(); },
   };
   return r;
 }

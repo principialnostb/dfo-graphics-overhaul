@@ -29,7 +29,7 @@ time, damage and cadence are DFU's and untouched; the arm's way of showing it is
 | BASH-EXIT | `src/combat/fpArm.js` mirrorFor / endAttack | the sword arm after a one-hander's bash |
 | BLOW-RETURN, SNEAK-GUARD | `src/characters/bodyMotion/bodyMotion.js` | the third-person carry layer after a blow / crouched |
 | SNEAK-STANCE | `src/formats/morrowind/mwFirstPerson.js` sneakIdleGroup | the drawn stance's own crouch |
-| CLICK-VARIETY | `src/characters/weaponStates.js` CLICK_REPEAT_MAX | the click's roll never repeats a blow three times |
+| CLICK ATTACK | `src/combat/playerWeapon.js` _rollClickStrike | the standard roll selects one of six directions |
 | FP-SHEATHE | `src/combat/weapon/weaponRig.js` armsSheathe | the unequip animation is drawn, not cut |
 | CLIMB-STANCE | `src/combat/fpArm.js` stanceOf | no shield guard on the stone |
 
@@ -132,13 +132,11 @@ only the held button - fast clicking too - one picture".
 - The machine's cadence (a DFU strike is ~1.0 s at Speed 50; the fists' left 1.6 s) is untouched - the series only
   fills it.
 
-## 5. CLICK-VARIETY - the click's roll
+## 5. Click attack direction
 
-DFU's click attack rolls a direction from a table half of which is a downward strike; the owner saw three chops
-running. `CLICK_REPEAT_MAX` = 2 (src/characters/weaponStates.js:"export const CLICK_REPEAT_MAX"): `rollClickDirection(rolls, recent)` re-rolls
-over the other directions when the last two were the same, still uniform among them; a refused click is not
-counted (`playerWeapon._rollClickStrike`). A departure from DFU's uniform roll, presentation only. Pinned by
-`test/combat/clickvariety.test.js`.
+Each click rolls independently over the six strike directions, including repeats. The resulting direction
+selects the same hit and damage modifiers as the base client (src/combat/playerWeapon.js:"_rollClickStrike(rolls) {").
+Covered by `test/combat/clickvariety.test.js`.
 
 The fists' backhand was removed from the pool: `strikeReversed(strike, weaponType)` never reverses a hand-to-hand
 blow (the owner: "one very sharp, intense animation" among the fists - the reversed slash on a fist).

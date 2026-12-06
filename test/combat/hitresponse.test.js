@@ -32,14 +32,16 @@ test('HIT-RESPONSE: heavier and harder hold longer; each further foe of one swin
   assert.equal(off.hit({ damage: 20, weapon: claymore }), 0, 'the switch off');
 });
 
-test('HIT-RESPONSE: the struck foe\'s own frame holds the same beat - its sprite unit, and no other', () => {
+test('HIT-RESPONSE: the sprite holds its last drawn pose only during the visual beat', () => {
   const c = clock(), r = createHitResponse({ on: () => true, now: c.now });
-  const unit = {}, other = {};
-  r.hit({ foe: { mobile: unit }, damage: 18, weapon: sword });
-  assert.equal(r.unitDt(other, 1 / 60), 1 / 60, 'a foe not struck runs on');
-  assert.ok(r.unitDt(unit, 1 / 60) < 1 / 120, 'the struck one holds');
-  for (let i = 0; i < 20; i++) r.unitDt(unit, 1 / 60);
-  assert.equal(r.unitDt(unit, 1 / 60), 1 / 60, 'then its flinch plays on');
+  const held = { record: 0, frame: 1, flip: false };
+  const current = { ...held, frame: 2 };
+  const unit = {};
+  const beat = r.hit({ foe: { mobile: unit, _mout: held }, damage: 18, weapon: sword });
+  assert.equal(r.spritePose({}, current), current);
+  assert.equal(r.spritePose(unit, current), held);
+  c.tick(beat + 0.001);
+  assert.equal(r.spritePose(unit, current), current);
 });
 
 test('HIT-RESPONSE: the shake is a soft decaying sine, a fraction of a degree, gone within half a second', () => {
@@ -51,17 +53,17 @@ test('HIT-RESPONSE: the shake is a soft decaying sine, a fraction of a degree, g
   assert.deepEqual(r.shake(1 / 60), [0, 0], 'over');
 });
 
-test('HIT-RESPONSE: the recoiler lays the shake on the look and takes it back, whatever DFU\'s recoil setting', () => {
+test('HIT-RESPONSE: the recoiler applies hit shake to the presentation view only', () => {
   const rec = new CameraRecoiler();
   const cam = { pitch: 0, yaw: 0 };
   rec.update(1 / 60, cam, { setting: 0 });
   assert.deepEqual([cam.pitch, cam.yaw], [0, 0], 'nothing laid at rest');
   const src = readFileSync(new URL('../../src/player/cameraRecoiler.js', import.meta.url), 'utf8');
-  assert.match(src, /const hs = paused \? \[0, 0\] : hitResponse\.shake\(dt\);/);
+  assert.match(src, /this\.visualShake = paused \? \[0, 0\] : hitResponse\.shake\(dt\);/);
   const pw = readFileSync(new URL('../../src/combat/playerWeapon.js', import.meta.url), 'utf8');
   assert.match(pw, /hitResponse\.hit\(\{ foe, damage, weapon: this\.strikingWeapon \}\);/);
   const mu = readFileSync(new URL('../../src/characters/mobile/mobileUnit.js', import.meta.url), 'utf8');
-  assert.match(mu, /dt = hitResponse\.unitDt\(this, dt\);/);
+  assert.doesNotMatch(mu, /dt = hitResponse\.unitDt\(this, dt\);/);
   const fp = readFileSync(new URL('../../src/combat/fpArm.js', import.meta.url), 'utf8');
   assert.match(fp, /if \(playerAppearance\) dt = hitResponse\.armDt\(dt\);/);
 });

@@ -28,6 +28,7 @@
 
 import { getInt } from '../systems/settings/settings.js';
 import { hitResponse } from '../combat/hitResponse.js'; // HIT-RESPONSE: a landed blow's soft shake, beside the reel
+import { multiply, trs } from '../world/mat4.js';
 
 /** CameraRecoiler.cs:33. */
 export const BASE_MAX_RECOIL_SEVERITY = 50;
@@ -59,12 +60,20 @@ export class CameraRecoiler {
     this.timer = 0;
     /** Last frame's applied rotation [xDeg, yDeg], taken back first. */
     this.applied = [0, 0];
+    this.visualShake = [0, 0];
   }
 
   /** ResetRecoil (:135-138): a world init, a load, the court screen.
    *  The offset still on the look comes off on the next update. */
   reset() {
     this.swaying = false;
+    this.visualShake = [0, 0];
+  }
+
+  /** Show the hit shake without rotating the camera used for input and combat. */
+  presentationView(view) {
+    const [pitch, yaw] = this.visualShake;
+    return pitch || yaw ? multiply(trs(0, 0, 0, -pitch, yaw, 0), view) : view;
   }
 
   /**
@@ -88,14 +97,9 @@ export class CameraRecoiler {
     cam.yaw -= this.applied[1] * DEG;
     this.applied = [0, 0];
     // HIT-RESPONSE (combat/hitResponse.js, MOTION-DOCTRINE - the port's own, beside CameraRecoiler.cs): a landed blow's
-    // soft shake, laid and taken back as the reel is; DFU's recoil setting is not its switch (the doctrine's is)
-    const hs = paused ? [0, 0] : hitResponse.shake(dt);
-    if (hs[0] || hs[1]) {
-      cam.pitch -= hs[0] * DEG;
-      cam.yaw += hs[1] * DEG;
-      this.applied = [hs[0], hs[1]];
-    }
-    if (setting === 0 || paused) return !!(hs[0] || hs[1]);
+    // soft shake is applied to the rendered view. The camera used by the simulation keeps the baseline recoil.
+    this.visualShake = paused ? [0, 0] : hitResponse.shake(dt);
+    if (setting === 0 || paused) return false;
     if (healthLost > 0 && healthLostPercent > MIN_PERCENT_THRESHOLD) {
       this.swaying = true;
       this.timerStart = recoilTimerStart(healthLostPercent);
@@ -103,14 +107,14 @@ export class CameraRecoiler {
       const a = rolls() * 2 * Math.PI; // insideUnitCircle.normalized
       this.swayAxis = [Math.cos(a), Math.sin(a)];
     }
-    if (!this.swaying) return !!(hs[0] || hs[1]);
+    if (!this.swaying) return false;
     this.timer -= dt * TIMER_SPEED;
     const scalar = recoilRotationScalar(setting, healthLost, this.timer, this.timerStart);
     const xAngle = Math.sin(this.timer) * scalar * this.swayAxis[0];
     const yAngle = Math.sin(this.timer) * scalar * this.swayAxis[1];
     cam.pitch -= xAngle * DEG; // Rotate(+x) pitches DOWN in Unity's frame; the port's +pitch looks up
     cam.yaw += yAngle * DEG; // Rotate(+y) turns right, as the port's +yaw does
-    this.applied = [this.applied[0] + xAngle, this.applied[1] + yAngle]; // HIT-RESPONSE: beside the shake laid above
+    this.applied = [xAngle, yAngle];
     this.swaying = this.timer > 0;
     return true;
   }

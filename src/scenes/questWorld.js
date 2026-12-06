@@ -3,7 +3,7 @@
 // settled names by value at construction, every live one (a `let` someone writes, a `const` made below) read at its
 // use as `host.<name>` - as the code read them where it was.
 import { changeLegalRep, legalRepOf } from '../systems/court.js';
-import { currentWeather } from '../systems/weather/weatherSim.js';
+import { gameplayWeather } from '../systems/weather/weatherSim.js';
 import { discoverLocation } from '../systems/discovery.js';
 import { dungeonLocationFor } from '../world/smallerDungeons.js';
 import { dungeonItemMarkerCount, townSitesIndex } from '../systems/quest/place.js';   // START2: a start dungeon holds a quest item's marker
@@ -129,10 +129,10 @@ export function createQuestWorld(host) {
     // the seven-name enum, the climate the MAPS.BSA index at the
     // player's pixel.
     // AUDIT 39 (#27): the fold IS the identity and the index was a
-    // NAME - WEATHER_TYPES is the name array and currentWeather()
+    // NAME - WEATHER_TYPES is the name array and gameplayWeather()
     // already answers out of it, so the read was undefined -> null on
     // every call and the always-on Weather trigger could never match.
-    currentWeatherKey: () => weatherOverride ?? currentWeather() ?? null,
+    currentWeatherKey: () => weatherOverride ?? gameplayWeather() ?? null,
     // QG1: CastSpellDo's two documented world reads, live at last -
     // the machine has declared both since the Q-arc and nothing
     // production-side answered them, so `cast X spell do` (three

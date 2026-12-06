@@ -1,3 +1,4 @@
+import { hitResponse } from '../combat/hitResponse.js';
 import { markFlyingCreature } from '../render/giantBat.js';
 // EXTERIOR ENCOUNTER FOES (X-slice). The mount S32's above-ground
 // spawn arms needed: a host-owned pool of REAL foes above ground -
@@ -1799,10 +1800,6 @@ export function createExteriorFoes({ renderer, collider, fetchBytes, getTexture,
       // ROAD-U: DoRangedAttack's spell branch and DoTouchSpell both sit
       // BELOW TakeAction's pause return (EnemyMotor.cs:466), so a
       // transforming Seducer casts nothing either.
-      if (f.caster?.windup && (!_tgt || _fParalyzed || _fPaused || !f.ai.isHostile)) {
-        f.caster.windup = null;
-        f.caster.selectedSpell = null;
-      }
       if (_tgt && f.caster && !_fParalyzed && !_fPaused && f.ai.isHostile) {
         // WORLD6b-iii: the cast at a PEER - the decision runs as at me (AUDIT WORLD6b-ii A1: never gated off, or the pick
         // latches and the stand-off band roots the foe), the missile leaves toward the peer, and the cast rides the
@@ -2144,7 +2141,7 @@ export function createExteriorFoes({ renderer, collider, fetchBytes, getTexture,
       if (!_dv && f.portalFx && f.portalFx.dir === 'in') f.portalFx = null;   // through: whole
       setBatchDissolve(f.batch, _dv ? _dv[0] : 0, _dv ? _dv.slice(1) : undefined);
 
-      const o = f._mout;
+      const o = hitResponse.spritePose(f.mobile, f._mout);
       const rkey = `${o.record}#${o.frame}`;
       if (!renderer.textures.has(`${f.archive}_${rkey}`)) uploadRecordFrame(f.archive, o.record, o.frame);
       const sz0 = mobileBillboardSize(f.tex, o.record);   // AUDIT MM1: a mobile unit's record cache carries the xml scale

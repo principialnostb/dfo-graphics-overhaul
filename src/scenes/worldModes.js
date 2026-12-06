@@ -337,7 +337,7 @@ import { getReputation, getFlag, setFlag, FACTION_FLAGS } from '../systems/facti
 // cost, Sheogorath's hijack and the roll.
 import { daedraForSummoner, attemptSummoning, SUMMON_TEXT, DAEDRIC_FOES, summonMacroValues, summonsByName, summonByNameBoxes, summonQuestionRows, noQuestText } from '../systems/daedraSummoning.js';   // IF: the punishment table; DAEDRA1: %dae's one source; SUMMON-OFFER: the word when no quest can be made
 import { expandRowValues } from '../systems/quest/questMacros.js';   // DAEDRA1: MH1's one walk, with the shared context riding it
-import { currentWeather } from '../systems/weather/weatherSim.js';   // AUDIT AT F3: the WORD; its flags come from weather.js's one derivation
+import { gameplayWeather } from '../systems/weather/weatherSim.js';   // AUDIT AT F3: the WORD; its flags come from weather.js's one derivation
 import { weatherFlags } from '../world/weather.js';   // AUDIT AT F3: WeatherManager's four public flags, derived once from SetWeather's switch
 import { ServiceFlowWindow } from '../ui/guildServiceWindows.js';
 import { hasCart } from '../systems/inventorySession.js';   // AUDIT 28 W2c: the exit-door wagon prompt's cart test
@@ -6447,7 +6447,7 @@ export function createWorldModes(host) {
         //
         // AUDIT WAITS S1: read at the Yes, the sky the summoning is made
         // under - SUMMON-NAME's list can stand open while it turns.
-        const weather = weatherFlags(currentWeather());
+        const weather = weatherFlags(gameplayWeather());
         const r = attemptSummoning({
           daedra: called,
           summonerRep: getReputation(store, summonerId),

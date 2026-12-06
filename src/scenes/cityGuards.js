@@ -1,3 +1,4 @@
+import { hitResponse } from '../combat/hitResponse.js';
 // G1: city guards - the crime response (DFU PlayerEntity.
 // SpawnCityGuards / SpawnCityGuard, MIT Daggerfall Workshop), shared
 // by both exterior motor hosts. Guards are Knight_CityWatch class
@@ -1439,7 +1440,7 @@ export function createCityGuards({ renderer, collider, fetchBytes, getTexture, u
       setBatchHitFlash(g.batch, foeHitFlash(g, performance.now() / 1000));   // HITFLASH1: a foe struck flashes red - any blow, mine, a peer's, or its owner's stream
       setBatchGlint(g.batch, foeGlint(g.ai, undefined, prefersReducedMotion()));   // TELL2: a wind-up's glint on the body
 
-      const o = g._mout;
+      const o = hitResponse.spritePose(g.mobile, g._mout);
       const rkey = `${o.record}#${o.frame}`;
       if (!renderer.textures.has(`${g.archive}_${rkey}`)) uploadRecordFrame(g.archive, o.record, o.frame);
       const sz = mobileBillboardSize(g.tex, o.record);   // AUDIT MM1: a mobile unit

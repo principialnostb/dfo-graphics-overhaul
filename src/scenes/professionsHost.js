@@ -22,7 +22,7 @@ import { craftXpText } from '../ui/craftXpWords.js';
 import { createFishItem } from '../systems/deepWater/deepWatersFishItems.js';
 import { createGatherHost } from './gatherHost.js';
 import { createProfHud } from '../ui/professions/profHud.js';
-import { currentWeather } from '../systems/weather/weatherSim.js';
+import { gameplayWeather } from '../systems/weather/weatherSim.js';
 import { cursorActive, holdCursor, requestLook, setCursorActive } from '../player/pointerLock.js';
 import { deductGold, totalGoldAmount } from '../systems/court.js';
 import { disenchantableOf, setProfessionsPages } from '../ui/professions/profPages.js';
@@ -99,7 +99,7 @@ export function createProfessionsHost(host) {
             eye: () => ({ pos: cam.pos, dir: [Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)] }),
             feet: () => (walkMode ? player.pos : cam.pos),
             hour: () => Math.floor((((skyMinutes() % 1440) + 1440) % 1440) / 60),   // TIME1: the sky's hour
-            storm: () => currentWeather() === 'thunder',
+            storm: () => gameplayWeather() === 'thunder',
             climateAt: (x, y) => { try { return maps.getClimateIndex(x, y); } catch { return null; } },
             day: () => utcDayOfMs(Date.now() + host._sharedOffsetMs),
             busy: () => !!csaRuntime?.isSailing?.() || !!host.naval?.aiming || !!host.naval?.boarding,   // HELM-NET: no cast at the helm, over the laid guns or in a boarding

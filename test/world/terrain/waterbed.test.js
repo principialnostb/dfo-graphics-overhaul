@@ -178,15 +178,6 @@ test('the surveyed diagonal shore carries continuous water between dry banks', a
   const { walkGroundAt } = await import('../../../src/world/terrain/terrainSurface.js');
   const samples = new Float32Array(129 ** 2);
   const locate = (lx, lz) => ({ entry: { _bed: bed }, lx, lz, baseY: -525 });
-  const { Collider } = await import('../../../src/player/collider.js');
-  const collider = new Collider((x, z) => bed.pondFloor(x, z) - 525);
-  const walker = [68.5 * TILE_UNITS, bed.pondWaterY - 525, 67.5 * TILE_UNITS];
-  const wader = walker.slice();
-  collider.waterWalkFloor = feet => feet === walker ? pondColumnAt(locate, feet).waterY : undefined;
-  collider.move(walker, 0, -.1, 0);
-  collider.move(wader, 0, -1, 0);
-  assert.ok(Math.abs(walker[1] - (bed.pondWaterY - 525)) < .001);
-  assert.ok(Math.abs(wader[1] - collider.restFloor(wader[0], wader[2])) < .001);
   const { visiblePondScenery } = await import('../../../src/world/water/pondTerrain.js');
   const roots = [[435.2, 540, 422.4], [422.4, 540, 428.8], [454.4, 540, 435.2]];
   for (const season of [506, 507]) {
@@ -194,41 +185,20 @@ test('the surveyed diagonal shore carries continuous water between dry banks', a
     assert.deepEqual(visiblePondScenery(season, 26, roots, null, tiles), roots.slice(0, 2));
   }
   assert.equal(visiblePondScenery(212, 15, roots, bed, tiles), roots, 'authored reed racks can stand in water');
-  const { PlayerMotor, swimSpeed } = await import('../../../src/player/motor.js');
-  const { bindPondMovement } = await import('../../../src/world/water/pondTerrain.js');
-  // Move a real motor over a flat transect, through dry, shallow and waist-deep water.
-  const move = (depth, waterWalking = false) => {
-    const col = new Collider(() => 0);
-    const m = new PlayerMotor(col);
-    const at = { entry: { _bed: { pondFloor: () => 0, pondWaterY: depth } }, baseY: 0, lx: 0, lz: 0 };
-    bindPondMovement(col, m, () => at);
-    m.waterWalking = waterWalking; m.spawn(0, waterWalking ? Math.max(0, depth) : 0, 0);
-    const input = { forward: 1, strafe: 0, run: false };
-    m.update(1 / 60, input, 0);
-    const start = m.pos[2];
-    for (let i = 0; i < 60; i++) m.update(1 / 60, input, 0);
-    return m.pos[2] - start;
-  };
-  const dry = move(-.2), shallow = move(.5), deep = move(1.1);
-  assert.ok(Math.abs(deep - swimSpeed(dry, 30)) < .02, 'actual travel over one second at waist depth');
-  assert.ok(Math.abs(shallow - (dry + deep) / 2) < .02);
-  assert.ok(Math.abs(move(1.1, true) - dry) < .02);
   const states = [], section = [];
   for (let i = 0; i <= 40; i++) {
     const x = (68.95 - i * .0225) * TILE_UNITS, z = (67.05 + i * .0225) * TILE_UNITS;
     const y = bed.pondFloor(x, z), feet = [x, y - 525, z];
     const pond = pondColumnAt(locate, feet);
-    const surface = (probe, column = pond) => exteriorSurfaces({ tileIndex: 49, probe, pond: column }).water;
-    states.push(surface({ hit: true, terrain: true }));
-    assert.equal(states.at(-1), y < bed.pondWaterY ? W.WaterWalking : W.None);
-    assert.equal(surface({ hit: true, terrain: false, staticGeometry: true }), W.None);
-    assert.equal(surface({ hit: true, terrain: true }, { ...pond, feetY: pond.waterY + .20 }), W.None);
+    states.push(pond != null && y < bed.pondWaterY);
+    const surface = exteriorSurfaces({ tileIndex: 49, probe: { hit: true, terrain: true } });
+    assert.equal(surface.water, W.WaterWalking);
     standsOnGround(feet);
     const lifts = ringLifts(samples, [feet], 1, bed.depths, bed.pondFloor);
     assert.ok(Math.abs(lifts[0] + walkGroundAt(samples, x, z) - y) < .0001);
     section.push(y);
   }
-  assert.deepEqual(states.filter((v, i) => v !== states[i - 1]), [W.None, W.WaterWalking, W.None]);
+  assert.deepEqual(states.filter((v, i) => v !== states[i - 1]), [false, true, false]);
   const bottom = section.indexOf(Math.min(...section));
   assert.equal(section[0], 540);
   assert.equal(section.at(-1), 540);

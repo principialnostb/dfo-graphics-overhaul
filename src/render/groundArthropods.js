@@ -25,7 +25,7 @@ export function groundCreaturePose(foe, now) {
     clip = m.groundGesture;
     const keys = m.groundKeys, i = m.groundStep;
     const fps = m._anims()[m.orientation].fps;
-    const seconds = m.groundStepSeconds(Math.max(4, fps / (m.frameSpeedDivisor || 1)));
+    const seconds = 1 / Math.max(4, fps / (m.frameSpeedDivisor || 1));
     const sub = Math.min(1, Math.max(0,m._timer / seconds));
     const held = (m._underHold && m._hold === true && m._attackFrames[m._iter] === -1) || (m._struck && m._hold==='spent');
     offset = keys[i] + (held ? 0 : sub) * (keys[i+1]-keys[i]);

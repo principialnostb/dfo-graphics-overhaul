@@ -115,6 +115,11 @@ export const currentWeatherEnum = () => _current;
  *  violence word, so a storm that fell as snow still blows like one. */
 export const currentWeatherRaw = () => WEATHER_TYPES[_raw];
 
+/** The classic rules use the rolled precipitation phase, including when its art shows a different phase. */
+export function gameplayWeather(shown = currentWeather()) {
+  return !isEnhanced() && _snowGroundOverride === null && shown === currentWeather() ? currentWeatherRaw() : shown;
+}
+
 // ---- WEATHER2b (2026-09-14): THE WEATHER FIELD -------------------------
 // Mac: "a dynamic world space event system where weather can be
 // traveled out of and into instead of just starting and stopping in
@@ -543,7 +548,15 @@ export const heardRainGain = () => (_heard != null && _heardAtJump === _jumps ? 
  *  made most rain a sprinkle the eye barely sees, and the soak read the sim's word at the downpour's rate - and soaked
  *  before the front's first drop. `shown` is the host's own word for its sky (world.js's: the Sun Baby's clear day,
  *  AUDIT TEMP-UI E11), taken whole where the street holds none: after a jump, as the ear's, and before the first frame. */
-export const fallingWeather = (shown = currentWeather()) => (_heard != null && _heardAtJump === _jumps ? { word: _heard, level: _heardFall?.level ?? _heardGain, snow: _heardFall?.snow ?? null } : { word: shown, level: 1, snow: null });
+export function fallingWeather(shown = currentWeather()) {
+  const phase = gameplayWeather(shown);
+  if (phase !== shown) {
+    return { word: phase, level: 1, snow: null };
+  }
+  return _heard != null && _heardAtJump === _jumps
+    ? { word: _heard, level: _heardFall?.level ?? _heardGain, snow: _heardFall?.snow ?? null }
+    : { word: phase, level: 1, snow: null };
+}
 
 /** WX2a: the count of weather changes that were jumps. A host keeps the
  *  last value it saw; a new one means the change on this frame (if any)
@@ -644,7 +657,7 @@ export function weatherRespawn(nowMinutes, climateIndex, rolls = Math.random, at
  *  SerializablePlayer.cs:225) and re-rolls the array on the next date
  *  change; the restore stamps the day so the boot tick does not
  *  clobber the loaded sky. */
-export const snapshotWeather = () => currentWeather();
+export const snapshotWeather = () => gameplayWeather();
 export function restoreWeather(weather) {
   if (weather != null) setWeather(weather);
   // startedFromLoadedSaveGame's else arm (WeatherManager.cs:540-542):

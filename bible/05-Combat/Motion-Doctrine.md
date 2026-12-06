@@ -459,14 +459,13 @@ yet judged in the game.** The switch covers both and is now titled В«Р¤Рѕ�
 - **HIT-RESPONSE**, `src/combat/hitResponse.js`, on the player's landed melee blow (src/combat/playerWeapon.js:"hitResponse.hit({ foe, damage"):
   a HITSTOP of `stop` 0.05 to 0.095 s by the weapon's weight (heavy at `kg` 6), times 0.7 to 1 by the damage (full at
   `hard` 18), x `diminish` 0.6 for each further foe of one swing (`swing` 0.25 s) - holding the striking arm (the
-  player's rig's clock, both views: src/combat/fpArm.js:"dt = hitResponse.armDt(dt)") and the struck foe's own frame
-  (src/characters/mobile/mobileUnit.js:"dt = hitResponse.unitDt(this, dt)"), never the world; the foe's reaction - DFU's
-  knockback and hurt frames, which the blow starts - plays out after the beat. A SOFT SHAKE: `shake.deg` 0.35 to 0.8
-  degrees, an 18 Hz sine decaying over `tau` 0.1 s, laid and taken back on the look beside DFU's own reel
-  (src/player/cameraRecoiler.js:"const hs = paused ? [0, 0] : hitResponse.shake(dt);") - DFU's recoil setting is not its switch.
-  The idea is Precision's (Nexus 72347), the code the port's own. Pinned by `test/combat/hitresponse.test.js`.
-  Not here yet: a Morrowind-bodied foe's own rig is not held (only a sprite unit's frame is), arrows and spells give
-  no beat, and the recoil off stone is still to come.
+  player's rig's clock, both views: src/combat/fpArm.js:"dt = hitResponse.armDt(dt)") and briefly holding the last
+  drawn sprite (src/combat/hitResponse.js:"spritePose(unit, pose) {"). The enemy's movement, attack and recovery clocks
+  tick independently of that hold. The shake is a 0.35 to 0.8 degree, 18 Hz sine with a 0.1 s decay constant.
+  It is composed into the rendered view (src/player/cameraRecoiler.js:"presentationView(view) {"). Aim, input and
+  multiplayer pose continue to use the base camera. The idea is Precision's (Nexus 72347), the code the port's own.
+  Covered by `test/combat/hitresponse.test.js`.
+
 
 ## 7a. THE SWEEP (2026-10-27) - every movement clip, measured
 

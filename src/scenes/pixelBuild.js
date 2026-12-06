@@ -666,13 +666,17 @@ export function createPixelBuild(host) {
           // WM2f: the mill's companion building is part of an enhanced-skin
           // departure; the 1:1 lane must not see it.
           if (placed.enhancedOnly && !isEnhanced()) continue;
-          if (isStonefallsFlue(placed.modelIdNum) && replacedChimneys.has(placed.recordIndex)) continue;
           if (isHouseSign(placed, b, (id) => cpuModels.get(id)?.doors)) continue;   // HOUSE-SIGN: a shop's sign at a house's door does not stand
           let gpu = await getGpuMesh(placed.modelIdNum, () => breather.breathe());   // AUDIT PRE-MERGE 1003 W6: a model built here breathes with the pixel (the colosseum's seal)
           if (!gpu) continue;
           const local = multiply(originMatrix, placed.matrix);
           markFixedPixelLocal(local);
-          let cpu = cpuModels.get(placed.modelIdNum);
+          const cpu = cpuModels.get(placed.modelIdNum);
+          if (isStonefallsFlue(placed.modelIdNum) && replacedChimneys.has(placed.recordIndex)) {
+            if (isSolidModel(placed.modelIdNum)) late.add(key, cpu.positions, cpu.indices, local,
+              { translation: onFloatingFrame(host.state, ((o) => () => host.state.pixelTranslation(px, py, o))([0, 0, 0])), sight: sightMarksOf(placed.modelIdNum, cpu) });
+            continue;
+          }
           let visualId = placed.modelIdNum, visual = cpu;
           const homeKey = Number.isSafeInteger(placed.recordIndex) ? makeBuildingKey(b.x, b.y, placed.recordIndex) : null;
           const homeRow = homeKey != null ? townHomes?.get(homeKey) ?? null : null;
@@ -683,7 +687,7 @@ export function createPixelBuild(host) {
           const exterior = enhanced && (townHillFor(placed.modelIdNum, groundArchive) ?? (helbenarExteriors && helbenarExteriorFor(placed, b)));
           if (exterior) {
             try {
-              const { modelId, collision, hill } = await exterior();
+              const { modelId, hill } = await exterior();
               const replacementGpu = await getGpuMesh(modelId);
               const replacementCpu = cpuModels.get(modelId);
               if (replacementGpu && replacementCpu) {
@@ -697,8 +701,6 @@ export function createPixelBuild(host) {
                   const step = transformedAabb([-6.98, 0, -2.05, -5.47, 0, -.8], local);
                   plantClearance.add(step[0], step[2], step[3], step[5]);
                 }
-                // The RMB record owns its entrance; the replacement owns its solid exterior.
-                cpu = { ...collision, doors: cpu.doors };
               }
             } catch (error) {
               console.warn('[Helbenar] Using the ARCH3D exterior:', error);
@@ -731,10 +733,6 @@ export function createPixelBuild(host) {
               addStatic(stack, local, true);
               unionBox(transformedAabb(localAabb(stack.positions), local));
               replacedChimneys.add(placed.recordIndex);
-            }
-            for (const solid of [stack, visual.roofCollision]) {
-              if (solid) late.add(key, solid.positions, solid.indices, local,
-                { translation: onFloatingFrame(host.state, ((o) => () => host.state.pixelTranslation(px, py, o))([0, 0, 0])) });
             }
           }
           const box = transformedAabb(archAabb(visualId, visual.positions), local);
@@ -800,9 +798,7 @@ export function createPixelBuild(host) {
             const rk = placed.recordIndex;
             if (!pixelFirstModel.has(rk)) {
               pixelFirstModel.add(rk);
-              const aabb = !exterior || visualId === placed.modelIdNum
-                ? staticBuildingWorldAabb(staticBuildingBox(dfMeshSize(placed.modelIdNum)), local)
-                : { min: box.slice(0, 3), max: box.slice(3, 6) };
+              const aabb = staticBuildingWorldAabb(staticBuildingBox(dfMeshSize(placed.modelIdNum)), local);
               pixelBuildings.push({
                 recordIndex: placed.recordIndex, dfBlock: b.dfBlock, matrix: local,
                 aabb,
@@ -810,9 +806,8 @@ export function createPixelBuild(host) {
             }
           }
           const gateKey = isCityGate(placed.modelIdNum) ? `${key}:gate:${pixelGates.length}` : key;
-          const solid = visual.baseCollision ?? cpu.collision ?? cpu;
-          if (isSolidModel(placed.modelIdNum)) late.add(gateKey, solid.positions, solid.indices, local,
-            { translation: onFloatingFrame(host.state, ((o) => () => host.state.pixelTranslation(px, py, o))([0, 0, 0])), sight: sightMarksOf(placed.modelIdNum, solid) });   // BLOOD1 AUDIT 3: the same; PERF-COL2: riding the floating origin; SIGN-PASS: a sign's board met by every ray, by no body
+          if (isSolidModel(placed.modelIdNum)) late.add(gateKey, cpu.positions, cpu.indices, local,
+            { translation: onFloatingFrame(host.state, ((o) => () => host.state.pixelTranslation(px, py, o))([0, 0, 0])), sight: sightMarksOf(placed.modelIdNum, cpu) });   // BLOOD1 AUDIT 3: the same; PERF-COL2: riding the floating origin; SIGN-PASS: a sign's board met by every ray, by no body
           if (dfLocation?.mapTableData?.locationType === LOCATION_TYPES.Graveyard && isTombstoneModel(placed.modelIdNum)) pixelGraves.push({ box, n: pixelGraves.length });   // SEARCH1: numbered in the build's own order - the same stone, the same key, every visit
           // AUDIT 64 F14: ...and the CITY GATES, stood standalone for
           // exactly the same reason (RMBLayout.cs:857) so
@@ -881,7 +876,9 @@ export function createPixelBuild(host) {
         // FIELD BUGS 2026-10-13e HILL-SEAT: the pads under what the author stood on those hills (laid into the seat, so the trees below stand on them too) - merged with the pixel's statics and solid in its bucket, both freed with the pixel (destroyPixel)
         const rocks = blockRockSeat(b.layout.models, id => cpuModels.get(id));
         const hillPatch = blockHillPatch(hillSeat, b.layout.models, (m) => (m.enhancedOnly && !isEnhanced() ? null : cpuModels.get(m.modelIdNum)), hillArt);
-        if (hillPatch) { addStatic(hillPatch, originMatrix, false); collider.addMesh(key, hillPatch.positions, hillPatch.indices, originMatrix, onFloatingFrame(host.state, ((o) => () => host.state.pixelTranslation(px, py, o))([0, 0, 0]))); unionBox(transformedAabb(localAabb(hillPatch.positions), originMatrix)); }
+        if (hillPatch) { addStatic(hillPatch, originMatrix, false); unionBox(transformedAabb(localAabb(hillPatch.positions), originMatrix)); }
+        const nativeHillPatch = blockHillPatch(blockHillSeat(b.layout.models), b.layout.models, (m) => (m.enhancedOnly && !isEnhanced() ? null : cpuModels.get(m.modelIdNum)));
+        if (nativeHillPatch) collider.addMesh(key, nativeHillPatch.positions, nativeHillPatch.indices, originMatrix, onFloatingFrame(host.state, ((o) => () => host.state.pixelTranslation(px, py, o))([0, 0, 0])));
         // FIELD BUGS 2026-10-04d CROPS: a crop field's batch reads the climate (the second desert's plant is its own) and
         // keeps a metre off the block's solids - the models this build drew and collided just above (IsOverlapping)
         const flatOpts = { climateIndex: maps.getClimateIndex(px, py), solid: blockSolids(b.layout.models, (m) => (m.enhancedOnly && !isEnhanced() ? null : cpuModels.get(m.modelIdNum))) };

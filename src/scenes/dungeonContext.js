@@ -1,3 +1,4 @@
+import { hitResponse } from '../combat/hitResponse.js';
 import { markFlyingCreature } from '../render/giantBat.js';
 // Shared dungeon build for scene transitions (P5): lay a location's
 // dungeon out against a HOST scene's caches and return everything the
@@ -32,7 +33,7 @@ import { standDungeonFlora } from '../world/dungeon/dungeonFlora.js';   // the s
 import { withFireMarks } from '../ui/nodeMarks.js';   // REST3: the campfires on the compass
 import { expandMacros } from '../systems/talk/talkSession.js';   // MACRO1: the global symbols every TEXT.RSC box passes through (MacroHelper)
 import { createDungeonPropPreviews, closeDungeonPropPreviews } from './dungeonPropPreviews.js';
-import { configureDungeonFurnitureDraw, addDungeonFurnitureCollision, addDungeonFurnitureMover, placeDungeonLoot } from './dungeonFurniture.js';
+import { configureDungeonFurnitureDraw, addDungeonFurnitureMover, placeDungeonLoot } from './dungeonFurniture.js';
 import { executeConsoleCommand } from '../systems/consoleCommands.js';   // E3: the probe door runs the real database
 import { enterDungeonAutomap, exitDungeonAutomap, detachedAutomapRecord, buildRevealIndex, bindAutomapLayout, automapRevealTick, automapEntranceTick, automapTrailTick, automapWaySteps, capsuleCentreFromEye, SCAN_INTERVAL_S, recordTeleporterConnection, teleporterConnection, registerAutomapConsoleCommands } from '../systems/automap/automap.js';   // A1; ROAD-C c2/S8 the teleport listener + the three console verbs, ROAD-E E3 on the command database
 import { automapKeyOf } from '../systems/automap/automap.js';   // TESA8: a dungeon's automap key by its location - a lair past the Bay its own
@@ -857,7 +858,7 @@ export async function buildDungeonContext(deps, dfLocation, blocks, climateBaseT
       // PERF5: the remap for this model is in the map (ensureRemap above); the entry stays in drawList for the automap
       if (cpu.normals && cpu.uvs) configureDungeonFurnitureDraw(drawList[drawList.length - 1], staticBuilder, collider, p.modelIdNum, cpu, matrix, climateFree ? ownTexKey : resolveTexKey);   // AUDIT PRE-MERGE 1003 W4
       automapEntries.push(amapRow(`${bi}:${p.position}`, aabb, !!p.action, cpu, matrix));
-      addDungeonFurnitureCollision(collider, cpu, matrix);
+      collider.addMesh('dungeon', cpu.positions, cpu.indices, matrix);
       if (standable && hasActionCollision(standable)) triggerSurfaces.addMesh(standable.key, cpu.positions, cpu.indices, matrix);   // DISC29-A; AUDIT PRE-MERGE 0929 D1/D2: every collision-trigger model's, for its contact
       colliderTris += cpu.indices.length / 3;
     }
@@ -4356,7 +4357,7 @@ export async function buildDungeonContext(deps, dfLocation, blocks, climateBaseT
     // C12: a flyer dies mid-air - the corpse lands on the floor
     // below (AlignBillboardToGround semantics for every corpse).
     const p = corpseFloorLanding(collider, f.ai.feet);
-    f.corpsePos = p;   // AUDIT 32 H3: where the body lies - its loot's box and Hunting's body read it (corpseAt), never the air it died in
+    f.corpsePos = floorLanding(collider, [f.ai.feet[0], f.ai.feet[1] + 0.1, f.ai.feet[2]]);   // AUDIT 32 H3: where the body lies - its loot's box and Hunting's body read it (corpseAt), never the air it died in
     corpsePrefabs.mint(f, ct);   // DEX5: a mod's prefab for this picture takes the body's place - before the art warms, so the kill's first frame already finds no loot
     if (!ct) return;
     const t = await getTexture(ct.archive);
@@ -6180,7 +6181,8 @@ export async function buildDungeonContext(deps, dfLocation, blocks, climateBaseT
       renderer.destroyBillboardBatch(p.batch);
       p.batch = null;
     } else if (p.items.length && !p.batch && p.half) {
-      p.batch = markTreasurePile(renderer.createBillboardBatch(RANDOM_TREASURE_ARCHIVE, p.record, { w: p.half[0] * 2, h: p.half[1] * 2 }, [p.pos]), p.pos, p.decorYaw, p.isFixed);
+      const drawAt = p.drawPos ?? p.pos;
+      p.batch = markTreasurePile(renderer.createBillboardBatch(RANDOM_TREASURE_ARCHIVE, p.record, { w: p.half[0] * 2, h: p.half[1] * 2 }, [drawAt]), drawAt, p.decorYaw, p.isFixed);
       billboardBatches.push(p.batch);
     }
   }
@@ -7948,10 +7950,6 @@ export async function buildDungeonContext(deps, dfLocation, blocks, climateBaseT
       // spell branch and DoTouchSpell both sit BELOW TakeAction's
       // return at EnemyMotor.cs:466, so a transforming Seducer - which
       // carries a spell table - casts nothing.
-      if (f.caster?.windup && (!_tgt || _fParalyzed || _fPaused || !f.ai.isHostile)) {
-        f.caster.windup = null;
-        f.caster.selectedSpell = null;
-      }
       if (_tgt && f.caster && !_fParalyzed && !_fPaused && f.ai.isHostile) {
         // MT-iv: the decision aims at the SELECTED target and reads
         // that target's own entity, so a foe duelling another foe
@@ -8092,7 +8090,7 @@ export async function buildDungeonContext(deps, dfLocation, blocks, climateBaseT
         if (!_dv && f.portalFx && f.portalFx.dir === 'in') f.portalFx = null;
         setBatchDissolve(f.batch, _dv ? _dv[0] : 0, _dv ? _dv.slice(1) : undefined);
 
-        const out = f._mout;
+        const out = hitResponse.spritePose(f.mobile, f._mout);
         const rkey = `${out.record}#${out.frame}`;
         if (!renderer.textures.has(`${f.mobileArchive}_${rkey}`)) uploadRecordFrame(f.mobileArchive, out.record, out.frame);
         f.batch.record = rkey;
