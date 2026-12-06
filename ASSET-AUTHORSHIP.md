@@ -1,6 +1,6 @@
 # DFO Graphics Overhaul asset authorship
 
-**BLOODBATH ([@principialnostb](https://github.com/principialnostb)) is the author and sole developer of the standalone DFO Graphics Overhaul.** The inherited Git history carries contributions to the earlier engine and game. Original game material and third-party mods retain their own attribution and terms.
+**BLOODBATH ([@principialnostb](https://github.com/principialnostb)) is the author and sole developer of the standalone DFO Graphics Overhaul.** The earlier engine and game retain their original upstream credits. See the [implementation history](FEATURE-AUTHORSHIP.md) for character customization, fitting, rendering and world systems. Original game material and third-party mods retain their own attribution and terms.
 
 The links below record BLOODBATH's asset creation, art direction, adaptation or integration for DFO, as specified for each group. Git blob IDs identify exact versions of shipped files.
 

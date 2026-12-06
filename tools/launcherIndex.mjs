@@ -10,15 +10,18 @@ export function launcherIndex(rows) {
   }
   const records = [...unique.values()].sort((a, b) => versionOf(b).localeCompare(versionOf(a), 'en', { numeric: true })).map(r => ({
     tag_name: r.tag_name, name: r.name, html_url: r.html_url, published_at: r.published_at,
-    body: r.release_body ?? r.body ?? '',
+    body: r.tag_name === 'dfo-0412-v13.12.1' ? r.release_body ?? r.body ?? '' : r.body ?? r.release_body ?? '',
     assets: r.tag_name.startsWith('dfo-0412-') ? (r.assets ?? []).map(({ id, name, size, digest, browser_download_url }) =>
       ({ id, name, size, digest, browser_download_url })) : [],
   }));
   // The shipped 13.12.1 shell only displays rows bearing a 04.12 tag.
   // Include its earlier notes as headings until that shell is updated.
-  for (const r of records.filter(r => r.tag_name.startsWith('dfo-1311-'))) {
-    r.body = playerNotes(r.body).replace(/<details\b[^>]*>[\s\S]*?<\/details>/gi, '')
-      .replace(/^.*(?:<!-- setup-tag:|\[Download setup\]|^Test build from [a-f0-9]{7}).*$/gim, '').trim();
+  for (const r of records) {
+    if (r.tag_name.startsWith('dfo-1311-')) {
+      r.body = playerNotes(r.body).replace(/<details\b[^>]*>[\s\S]*?<\/details>/gi, '').trim();
+    } else {
+      r.release_body = playerNotes(r.body);
+    }
   }
   const first = records.find(r => r.tag_name === 'dfo-0412-v13.12.1');
   if (first) {
@@ -28,8 +31,7 @@ export function launcherIndex(rows) {
       const notes = r.body;
       return ['## ' + version + (title ? ' - ' + title : ''), notes].filter(Boolean).join('\n\n');
     });
-    first.release_body = first.body;
-    first.body = ['# ' + first.name, first.body, ...archive].join('\n\n');
+    first.body = ['# ' + first.name, first.release_body, ...archive].join('\n\n');
   }
   return records;
 }
