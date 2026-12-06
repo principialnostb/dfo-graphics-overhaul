@@ -12,6 +12,7 @@ import { createLookupTable, setLocationTiles, getLocationTerrainTileOrigin } fro
 import { convertTile, buildTerrainIndices } from '../../../src/world/terrain/terrainSurface.js';
 import { groundKindsOf } from '../../../src/world/terrain/groundEdge.js';
 import { clearPondBank, pondSites } from '../../../src/world/water/pondSites.js';
+import { exteriorSurfaces, ON_EXTERIOR_WATER } from '../../../src/player/exteriorSurface.js';
 import { restorePondCrossings } from '../../../src/world/water/pondCrossings.js';
 import { PondHouseBank } from '../../../src/world/water/pondHouseBank.js';
 import { pondBuildingAt } from '../../../src/world/water/pondBuildings.js';
@@ -153,7 +154,7 @@ test('a bank wraps an exposed diagonal wall and rejoins the original bed', () =>
   assert.deepEqual(bytes, before);
 });
 
-test('a painted and a baked street through a pond yield their wet tiles to the bed and the raw gameplay map', () => {
+test('a painted and a baked street through a pond yield their wet tiles to the drawn shoreline', () => {
   for (const baked of [false, true]) {
     const { bytes, paths } = fixture();
     const raw = Uint8Array.from(bytes, b => b === 0 ? 255 : (b >> 2) | ((b & 3) << 6));

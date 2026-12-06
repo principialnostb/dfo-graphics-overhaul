@@ -12652,14 +12652,15 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
     const wc = state.worldCoords(pos);
     const p = worldCoordToMapPixel(wc.x, wc.z);
     const built_ = built.get(`${p.x},${p.y}`);
-    if (!built_?.tilemap) return null;
+    const tiles = built_?.gameplayTilemap ?? built_?.tilemap;
+    if (!tiles) return null;
     const origin = mapPixelToWorldCoords(p.x, p.y);
     const u = (wc.x - origin.x) / TERRAIN_TILE_WORLD, v = (wc.z - origin.z) / TERRAIN_TILE_WORLD;
     const tx = Math.floor(u);
     const ty = Math.floor(v);
     if (tx < 0 || ty < 0 || tx >= TERRAIN_TILE_DIM || ty >= TERRAIN_TILE_DIM) return null;
     // MAC2: the feet's fraction inside the tile, the water pass's own frame (fract(vLocalXZ / tile))
-    return { tile: built_.tilemap[tx + ty * TERRAIN_TILE_DIM], feet: [u - tx, v - ty] };
+    return { tile: tiles[tx + ty * TERRAIN_TILE_DIM], feet: [u - tx, v - ty] };
   };
   const playerGroundTile = () => playerGroundSample()?.tile ?? null;
   // AMBIENT-LIFE (scenes/ambientLifeHost.js): the creatures on this host's ground, sea and lakes, roofs and buildings

@@ -248,7 +248,7 @@ function fitDryMargins(bytes, raw, accepted, paths) {
   }
 }
 
-// Resolve before the bed, billboards and navigation consume the shared tilemap.
+// Resolve the shoreline before the terrain and scenery are drawn.
 // Only a level enclosed component can commit its candidate water tiles.
 export function restorePondCrossings(stamp, raw, bytes, paths, yardPaths, samples) {
   if (!stamp) return;
