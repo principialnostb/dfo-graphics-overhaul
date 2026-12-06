@@ -557,6 +557,7 @@ jobs:
   # site's deploy waits up to thirty minutes for this service's version
   # (deploy.yml), which the suite's few minutes fit inside.
   verify:
+    if: github.repository != 'principialnostb/dfo-graphics-overhaul'
     uses: ./.github/workflows/verify.yml
     with:
       build: false

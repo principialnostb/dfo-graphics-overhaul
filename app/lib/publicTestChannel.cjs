@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 const { createHash, randomBytes } = require('node:crypto');
-const { testApi, testRelease } = require('./testBuildUpdates.cjs');
+const { testApi, testRelease, testGameAssets } = require('./testBuildUpdates.cjs');
 const { publicUpdateSource, publicUpdateSources } = require('./publicUpdateSource.cjs');
 const { ASSET_NAME, FACE_ASSET_NAME, MAX_PACK, temporaryUrl, encodeOffer } = require('./emcReleasePack.cjs');
 
@@ -64,7 +64,7 @@ function publicTestChannel({ userData, net, safeStorage, copy, emc, clientId, op
   }
 
   // The static index avoids the API rate limit for game and shell updates.
-  const indexRef = source === 'legacy' ? '04.12-build' : 'd206aaf409295a3a6b52798bb99376c864e8488e';
+  const indexRef = source === 'legacy' ? '04.12-build' : 'main';
   const indexUrl = 'https://raw.githubusercontent.com/' + releaseRepository + '/' + indexRef + '/test-channel/04.12-releases.json';
   let lastIndex;
   let indexRequest;
@@ -92,9 +92,12 @@ function publicTestChannel({ userData, net, safeStorage, copy, emc, clientId, op
 
   async function releaseIndex(options) {
     options?.signal?.throwIfAborted();
-    const rows = source === 'legacy' ? await staticIndex() : null;
+    const rows = await staticIndex();
     options?.signal?.throwIfAborted();
-    if (rows) return Response.json(rows);
+    if (rows && source === 'legacy') return Response.json(rows);
+    const release = testRelease(rows);
+    if (testGameAssets(release, releaseRepository) && release.assets.every((asset) =>
+      asset.browser_download_url?.startsWith(downloadPrefix))) return Response.json(rows);
     return net.fetch(api + '?per_page=100', options);
   }
 

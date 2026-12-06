@@ -52,7 +52,7 @@ test('standalone updates use standalone assets and keep the original patch notes
     userData: profile(t), safeStorage: { isEncryptionAvailable: () => false }, updateSource: 'standalone',
     net: { fetch: async (url) => {
       if (url === api + '?per_page=100') return Response.json(releases);
-      if (url.startsWith('https://raw.githubusercontent.com/' + repo + '/d206aaf4')) return Response.json(archived);
+      if (url.startsWith('https://raw.githubusercontent.com/' + repo + '/main')) return Response.json(archived);
       if (url === downloads + '/' + tag + setup) return new Response('setup');
       throw new Error('Unexpected URL ' + url);
     } },
@@ -63,6 +63,19 @@ test('standalone updates use standalone assets and keep the original patch notes
   assert.equal(await auth.setupLink(), downloads + '/' + tag + setup);
   assert.equal(await (await auth.asset(api + '/assets/8')).text(), 'setup');
   assert.throws(() => auth.asset(api + '/assets/7'), /Asset unavailable/);
+
+  const updateIndex = [{ ...releases[0], assets: [...releases[0].assets, ...[
+    'DFO-Online-game.json.gz', 'DFO-Online-game.pack.1',
+  ].map((name, offset) => ({ id: 9 + offset, name, size: 12, browser_download_url: downloads + '/' + tag + '/' + name }))] },
+  archived[1]];
+  const fromMain = channel.publicTestChannel({
+    userData: profile(t), safeStorage: { isEncryptionAvailable: () => false }, updateSource: 'standalone',
+    net: { fetch: async (url) => {
+      assert.equal(url, 'https://raw.githubusercontent.com/' + repo + '/main/test-channel/04.12-releases.json');
+      return Response.json(updateIndex);
+    } },
+  });
+  assert.deepEqual(await (await fromMain.releases()).json(), updateIndex);
 });
 
 test('EMC download checks its digest before exposing a package on disk', async (t) => {
