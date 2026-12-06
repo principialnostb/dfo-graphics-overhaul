@@ -3,7 +3,7 @@
 The classic lane can show snow over winter ground while retaining the weather phase rolled by the base client.
 Survival exposure and gameplay weather readers use that roll (src/systems/weather/weatherSim.js:"export function gameplayWeather").
 For outdoor ponds, water contact and fishing sample the original tiles before the shoreline is fitted for rendering
-(src/scenes/world.js:"const tiles = built_?.gameplayTilemap").
+(src/scenes/world.js:"const groundSampleAt = (pos, drawn = false)").
 
 On the enhanced lane, weather is a place rather than a state. Storms, rain bands, snow squalls, fog banks, overcast
 decks, cloud fields, sandstorms and ashfalls are systems on the land, born somewhere, drifting on the wind, growing and

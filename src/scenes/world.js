@@ -74,7 +74,7 @@ import { hasPortFor, hasPort, setSeatHarbours, PORT_LOCATION_IDS } from '../syst
 import { WoodsFile, MAP_WIDTH, MAP_HEIGHT } from '../formats/woodsFile.js';
 import { buildTerrainIndices, isOutdoorWaterTile, TERRAIN_TILE_DIM, surfaceHeightAt, surfaceNormalAt, terrainSampleHeightAt, walkGroundAt } from '../world/terrain/terrainSurface.js';   // GRASS-LIT2: the ground's normal under a blade; SNOWFALL1: and a pixel's that keeps none; FLORA-GROUND: the ground's one law
 import { waterUniforms, buildWaterIndices, waterSwitchOn } from '../render/waterSurface.js';   // WATER1: the enhanced water surface over the pixel's own grid; WATER-AUDIT: its own index set
-import { pondTerrain } from '../world/water/pondTerrain.js';
+import { pondColumnAt, pondPuddleContact, pondTerrain } from '../world/water/pondTerrain.js';
 import { bedFields, sheetDepthsOf } from '../world/water/waterBed.js';   // WATER-NEXT 2: the bed under the water, carved for the eye alone (AUDIT WATER-NEXT H1: the cap's re-carve asks its depths)
 import { createRipples, createRippleStir, RIPPLE_SPAN, RIPPLE_CELLS, BOAT_STIR, BOAT_WAKE_SPEED } from '../world/water/waterRipples.js';   // WATER-NEXT 4: the rings and wakes
 import { waterCorners, WATER_DRAW_MASK_TABLE } from '../world/water/waterCorners.js';   // GRASS-WET1: the one table that says which of a tile's corners stand in water - the DRAW's, because a blade in a puddle is a picture, not a physics
@@ -2991,7 +2991,7 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
   // `?junglehaze=off`). Both doors and their frame are the trees' host's (scenes/treesHost.js - HOST-SPLIT), the jungle's
   // field and air its own host's (scenes/jungleHost.js); a pixel HOLDS the handles its far pictures stand on and lets them go
   // with it (AUDIT LPT B5). The stream's state, its pixels and its ground are asked of the world, never held
-  const jungle = jungleOn() ? createJungleHost({ renderer, maps, mapWidth: MAP_W, mapHeight: MAP_H, stateOf: () => state, builtOf: () => built, heightAt: (x, z) => heightAt(x, z), breathe: () => breather.breathe(), haze: jungleHazeOn(),
+  const jungle = jungleOn() ? createJungleHost({ renderer, maps, mapWidth: MAP_W, mapHeight: MAP_H, stateOf: () => state, builtOf: () => built, heightAt: (x, z) => drawnGroundAt(x, z), breathe: () => breather.breathe(), haze: jungleHazeOn(),
     zoneAt: tamrielLand ? tamrielBiomeAt : null, version: tamrielLand ? biomeStamp : null }) : null;   // TESA-BIOME: Cyrodiil's jungle past the Bay (world/tamriel/tamrielBiomes.js); VALENWOOD-CANOPY: and Valenwood's, its canopy closed
   const jungleFloor = jungle && labGrass ? createJungleFloorHost({ gl: renderer.gl, jungle, pictures: floorPictures({ getTexture, palette }), density: grassDensity / LAB_GRASS.density, provoke: pageParam('provoke') !== 'last', onArrive: () => { labGrassField = null; } }) : null;   // BANTHA2: the jungle's floor, a second field of the grass (scenes/jungleFloorHost.js) - made when the jungle comes near; the meadow's field placed again beside it
   let _snowArrival = null;   // AUDIT PRECIP HOST-2: a trip's arrival minute (the event clock's) while its time has yet to run - declared before the host that reads it
@@ -4384,7 +4384,7 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
   const _htT = [0, 0, 0];
   /** @param {boolean} [terrainOnly] - DW-D: a carved cell's seafloor is no DaggerfallTerrain (DeepWaterFloorMesh), so
    *  the surface model's down probe asks for the terrain alone and reads the carved sea as nothing (-Infinity) */
-  const heightAt = (x, z, terrainOnly = false) => {
+  const heightAt = (x, z, terrainOnly = false, drawn = false) => {
     const c = state.compensation;
     const px = state.mapOrigin.x + Math.floor((x - c[0]) / TERRAIN_SIZE);
     const py = state.mapOrigin.y - Math.floor((z - c[2]) / TERRAIN_SIZE);
@@ -4395,10 +4395,11 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
       const lz = z - t[2];
       if (lx < 0 || lz < 0 || lx >= TERRAIN_SIZE || lz >= TERRAIN_SIZE) return -Infinity;
       if (p.deepWaters) { const f = deepWaters.floorLocalY(p, lx, lz); if (f != null) return terrainOnly ? -Infinity : f + t[1]; }   // DW-B: a carved cell's ground is the seafloor
-      return walkGroundAt(p.samples, lx, lz) + t[1];   // FLORA-GROUND: the ground's one law - the drawn ground, the flora's ground (terrainSurface.js walkGroundAt)
+      return ((drawn ? p._bed?.pondFloor?.(lx, lz) : null) ?? walkGroundAt(p.samples, lx, lz)) + t[1];
     }
     return -Infinity;
   };
+  const drawnGroundAt = (x, z) => heightAt(x, z, false, true);
   // BLOOD1 AUDIT 3: WHERE THE GROUND IS DRAWN. The terrain is cut into
   // two triangles a quad (terrainSurface.js surfaceHeightAt), at the
   // ring class the pixel is drawn at; the blood - lifted 2cm off "the
@@ -12648,11 +12649,11 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
   const TERRAIN_TILE_WORLD = 2 * TERRAIN_TILE_DIM;
   const playerGroundSample = () => groundSampleAt(walkMode ? player.pos : cam.pos);
   /** FIELD BUGS 2026-10-05 SHORE-CAST: playerGroundSample's own read at any scene point - the fishing cast's. */
-  const groundSampleAt = (pos) => {
+  const groundSampleAt = (pos, drawn = false) => {
     const wc = state.worldCoords(pos);
     const p = worldCoordToMapPixel(wc.x, wc.z);
     const built_ = built.get(`${p.x},${p.y}`);
-    const tiles = built_?.gameplayTilemap ?? built_?.tilemap;
+    const tiles = (drawn ? null : built_?.gameplayTilemap) ?? built_?.tilemap;
     if (!tiles) return null;
     const origin = mapPixelToWorldCoords(p.x, p.y);
     const u = (wc.x - origin.x) / TERRAIN_TILE_WORLD, v = (wc.z - origin.z) / TERRAIN_TILE_WORLD;
@@ -12663,8 +12664,16 @@ export async function bootWorld(canvas, renderer, params, status) { handHeroGend
     return { tile: tiles[tx + ty * TERRAIN_TILE_DIM], feet: [u - tx, v - ty] };
   };
   const playerGroundTile = () => playerGroundSample()?.tile ?? null;
+  const drawnWaterAtFeet = (onGround, fallback) => {
+    if (!onGround) return fallback;
+    const pos = player.pos;
+    const painted = pondPuddleContact(groundSampleAt(pos, true), dwLocate, pos, groundPuddles, borderGround);
+    if (painted != null) return painted;
+    const pond = pondColumnAt(dwLocate, pos);
+    return pond ? pond.floorY < pond.waterY : fallback;
+  };
   // AMBIENT-LIFE (scenes/ambientLifeHost.js): the creatures on this host's ground, sea and lakes, roofs and buildings
-  const ambientLife = createAmbientLifeHost({ gl: renderer.gl, enhanced: !!sky.enhanced, world: streamedWorld(heightAt, tvSeaY, groundSampleAt, collider, built, state) });
+  const ambientLife = createAmbientLifeHost({ gl: renderer.gl, enhanced: !!sky.enhanced, world: streamedWorld(drawnGroundAt, tvSeaY, (pos) => groundSampleAt(pos, true), collider, built, state) });
   const footsteps = new FootstepMachine();   // FS-slice
   // PEER-FS1 (Mac, 2026-09-18: "footstep sounds depending where they walk
   // on... like you have" for online peers): the kind computed below at the
@@ -30761,7 +30770,7 @@ const _pixelOrder = [];   // NEAR-FIRST: the frame's pixel walk, nearest first -
           // DW-D: the value PlayerFootsteps' FixedUpdate reads is the one the sea's forge left after the motor
           // (OutdoorSwimDriverAfter re-applies it), PlayerMotor.Update's own only on a frame the driver wrote none
           const _onWater = (dwPlayer?.waterMethod ?? _surf.water) !== ON_EXTERIOR_WATER.None;
-          _rippleOnWater = _onWater;   // WATER-NEXT 4: the ripple field's stir reads the same answer
+          _rippleOnWater = !!ripples && drawnWaterAtFeet(_surf.onGround, _onWater);   // The ripple field follows the drawn shoreline.
           // AUDIT-TO1 J1: `PlayerFootsteps.enabled = false` for the journey
           // (:1225) - the component does not RUN, which is what a disabled
           // MonoBehaviour is; the one-gate line below stays the hosts' literal.

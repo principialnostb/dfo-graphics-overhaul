@@ -84,7 +84,7 @@ test('WATER-NEXT 4 a body\'s stir: a still swimmer bobs, a wader\'s wake grows w
 test('WATER-NEXT 4 the hosts and the shader: the world stirs with the player\'s own footsteps answer and every boat afloat, steps before its water draws and hands the field over; the water reads its slope inside the field, faded at its edge; the renderer uploads only a moved field and forgets unit 1\'s shadow (mutants: no stir; the field never handed; the shadow kept)', () => {
   const w = read('src/scenes/world.js');
   assert.match(w, /const ripples = waterOn && !renderer\.waterSimple \? createRippleStir\(createRipples\(\)\) : null;/);
-  assert.match(w, /_rippleOnWater = _onWater;/);
+  assert.match(w, /_rippleOnWater = !!ripples && drawnWaterAtFeet\(_surf\.onGround, _onWater\);/);
   // PIN MOVED (AUDIT WATER-NEXT P3/m12/F4): the hosts' one stir on the frame's clock; the outdoor swimmer's own flag; a hull under way
   assert.match(w, /if \(_rippleOnWater\) ripples\.stir\(player, player\.pos, !!\(player\.isPlayerSwimming \|\| player\.swimming\), nowMs\);/);
   assert.match(w, /for \(const boat of csaRuntime\?\.AllBoats \?\? \[\]\) \{/);
