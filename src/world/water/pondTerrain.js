@@ -167,6 +167,19 @@ export function pondColumnAt(locate, feet) {
   return { floorY: floor + at.baseY, waterY: (bed.pondWaterAt?.(at.lx, at.lz) ?? bed.pondWaterY) + at.baseY, feetY: feet[1] };
 }
 
+// DFU PlayerMotor.UpdateSpeed slows swimmers. Here a standing body can also ford a cut bed.
+export function bindPondMovement(collider, player, locate) {
+  collider.waterWalkFloor = feet => {
+    if (feet !== player.pos || !player.waterWalking) return undefined;
+    const p = pondColumnAt(locate, feet);
+    return p && p.floorY < p.waterY ? p.waterY : undefined;
+  };
+  collider.wadingDepth = feet => {
+    const p = pondColumnAt(locate, feet);
+    return p ? Math.max(0, p.waterY - Math.max(p.floorY, p.feetY)) : 0;
+  };
+}
+
 function basinDepthAt(site, bytes, x, z) {
   const tx = Math.min(site.east - 1, Math.floor(x)), tz = Math.min(site.north - 1, Math.floor(z));
   const mask = pondMask(bytes[tz * SIDE + tx]);
