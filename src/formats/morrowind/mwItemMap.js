@@ -1536,6 +1536,9 @@ function composeRefs(rec, prio, female, bodyById, claim, notes, piece = null) {
     if (wholeTrousers) fitSlots = ['groin', 'upperleg'];
     if (shirt && row.name === 'cuirass') fitSlots = SHIRT_CHEST_FIT;
     if (wholeShirt) fitSlots = WHOLE_SHIRT_FIT;
+    const firstPersonModel = row.bones.some(bone => FP_WORN_BONES.has(bone))
+      ? bodyById.get(`${String(id).toLowerCase()}.1st`)?.model
+      : null;
     // `slot` names the record for the notes; `partName` is the part's own
     // identity, which is what the binder's rules key on - the reference
     // tests the part TYPE (npcanimation.cpp:799-801's PRT_Hair filter),
@@ -1545,6 +1548,7 @@ function composeRefs(rec, prio, female, bodyById, claim, notes, piece = null) {
       partName: row.name,
       bones: row.bones,
       model: body.model,
+      ...(firstPersonModel ? { firstPersonModel } : {}),
       recordId: id,
       piece,
       ...(wholeShirt ? { fitBothSides: true } : {}),

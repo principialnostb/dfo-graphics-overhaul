@@ -126,7 +126,7 @@ not fit - correct Robert's own; it is too long, with a strange bend".
 - The fist pose is the first frame of `FIST_GROUP` (`idlehh`) from the rig's own sources (ReAnimation's where it
   is installed). `prepareThumbFist(arm, { referenceBytes, handBytes, fist })` (src/formats/morrowind/mwThumbFist.js:"export function prepareThumbFist")
   binds Better Bodies' hand (and Better Hands' hand when a gauntlet hides the bare one) privately and gives the
-  bare hand and the donor gauntlet hand their `fistPositions`.
+  bare hand and the donor gauntlet hand their `fistPositions`. Native gauntlets measure the centre of their own thumb by bone across all bound material batches and use the same correction at the palm seam.
 - `createThumbFist(pieces)` (src/formats/morrowind/mwThumbFist.js:"export function createThumbFist") eases each piece between its authored and
   its fist positions over `THUMB_FIST.ease` (0.25 s), each piece on its own copy of the batch; the frame steps it by
   the fists' stance (`animWeaponType(...) === HandToHand`, src/combat/fpArm.js:"built.thumbFist?.step"). Only the fists: the owner
@@ -168,7 +168,7 @@ own data, then confirmed by the owner in game:
 
 ## 8. Open, for later sessions
 
-- The donor gauntlet is the iron one for every material (the mod ships no other); textures stretch on it.
+- Worn parts select their first-person BODY mesh when the archive supplies it. The world mesh is available as a fallback if the camera mesh cannot bind. The optional donor is limited to matching hand atlases.
 - The thumb is fitted in the fists' stance's first frame only; a fist animation that bends the thumb far from it is
   untested.
 - The third person still draws Better Bodies' body (its own provider); its gauntlets get EMPTY-PART but not CUFF-FIT.

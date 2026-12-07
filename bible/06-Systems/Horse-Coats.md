@@ -42,7 +42,7 @@ A Stable's horses for sale stay bays; a horse is born when it reaches its owner.
 
 ### The 3D horse
 
-World horses use the shared rig independently of the player model and its assets. This includes stable stalls, road teams, cart horses, and classic horse flats in exterior and interior scenes. The standing manager keeps loaded horses in 3D at distance. Billboard art covers model loading.
+World horses use the shared rig independently of the player model and its assets. This includes stable stalls, road teams, cart horses, and classic horse flats in exterior and interior scenes, including DET horse records and legacy archive aliases used by town mods. The standing manager keeps loaded horses in 3D at distance. Billboard art covers model loading.
 
 The rig uses a 3D horse (`src/world/horseModel.js`, `src/world/horseRig.js`, baked by
 `tools/bakeHorse.mjs`) with walk, trot, gallop and idle. It takes the same dye: a solid coat's texel is exactly the

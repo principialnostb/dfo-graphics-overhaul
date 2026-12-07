@@ -291,6 +291,8 @@ export function createMerchantYards({
       const view = horseViewFor(calculateHorseOrientation(cam ?? h.pos, h.pos, h.fwd));
       if (!view) continue;
       if (!h.batch) { h.batch = renderer.createBillboardBatch(HORSE_ARCHIVE, horseStillRecord(0), { w: HORSE_BILLBOARD_WIDTH, h: HORSE_BILLBOARD_HEIGHT }, [[0, 0, 0]]); h.batch.origin = [0, 0, 0]; }
+      h.batch.horseVisual ??= { yaw: 0, look: h.look };
+      h.batch.horseVisual.yaw = Math.atan2(h.fwd[0], h.fwd[2]);
       h.batch.record = horseStillRecord(view.view);
       h.batch.size = { w: view.flip ? -HORSE_BILLBOARD_WIDTH : HORSE_BILLBOARD_WIDTH, h: HORSE_BILLBOARD_HEIGHT };
       h.batch.origin[0] = h.pos[0]; h.batch.origin[1] = h.pos[1]; h.batch.origin[2] = h.pos[2];

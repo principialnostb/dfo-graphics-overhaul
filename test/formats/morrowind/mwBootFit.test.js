@@ -28,6 +28,29 @@ function rig(boot, pants) {
 
 const worn = [{ slot: 'boot', legWear: 'footwear' }, { slot: 'pants', legWear: 'trousers' }];
 
+test('paired boots are fitted by their bound leg even under one foot slot', () => {
+  const boot = tube('left foot (paired boots)', 8, 33, 5);
+  boot.batch = { skin: { bones: [{ name: 'bip01 r calf' }] } };
+  const pants = tube('pants', 12, 27, 8);
+  pants.batch = { skin: { bones: [{ name: 'bip01 r calf', indices: [0, 8], weights: [1, 1] }] } };
+  const arm = rig(boot, pants);
+  arm.skeleton.byName = new Map([['bip01 r calf', 'calf'], ['bip01 r foot', 'foot']]);
+  assert.ok(tuckTrouserCuffs(arm, [{ ...worn[0], slot: boot.slot }, worn[1]], { poseOnly: true }));
+  assert.ok(pants.positions[1] < 5);
+});
+
+test('a segmented cuff fits inside a plate narrower than the shaft contour', () => {
+  const boot = tube('boot', 10, 32, 5);
+  const pants = tube('pants', 14, 24, 6);
+  for (const vertex of [1, 9]) {
+    boot.positions[vertex * 3 + 1] *= 0.44;
+    boot.positions[vertex * 3 + 2] *= 0.44;
+  }
+  assert.ok(tuckTrouserCuffs(rig(boot, pants), worn, { poseOnly: true }));
+  assert.ok(Math.hypot(pants.positions[4], pants.positions[5]) < 2.2);
+  assert.ok(pants.positions[1] > 2.5);
+});
+
 test('armour tucks the sleeve on its own side only where its cuff has a surface', () => {
   const cuff = tube('left glove', 12, 24, 5);
   cuff.indices = cuff.indices.slice(0, 12);

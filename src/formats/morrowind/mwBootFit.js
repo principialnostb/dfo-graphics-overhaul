@@ -9,7 +9,7 @@ const subtract = (a, b) => a.map((v, i) => v - b[i]);
 
 // Sample the shaft in calf space. Requiring a full section skips low shoes,
 // buckles and the raised plate in front of some boots.
-function bootShaft(boots, calf, foot, wholeTrousers) {
+function bootShaft(boots, calf, foot, fitCloth) {
   const inverse = invert33(calf.a);
   if (!inverse) return null;
   const height = mat33Apply(inverse, ...subtract(foot.t, calf.t))[0];
@@ -50,7 +50,7 @@ function bootShaft(boots, calf, foot, wholeTrousers) {
     const local = toCalf(point);
     local[0] += capDepth;
     return local;
-  }, capDepth + (wholeTrousers ? Math.ceil(height) : top) + 2, 16);
+  }, capDepth + (fitCloth ? Math.ceil(height) : top) + 2, 16);
   return { calf, toCalf, profiles, top, bottom: height + 2, cap, capDepth };
 }
 
@@ -128,7 +128,7 @@ export function tuckArmClothing(arm, wornAdds, clothingSlots) {
   return fitted;
 }
 
-function cuffTarget(point, shafts, side, wholeTrousers) {
+function cuffTarget(point, shafts, side, clothClearance) {
   let shaft = null, local = null, nearest = 12;
   for (const candidate of shafts) {
     if (side && candidate.side !== side) continue;
@@ -158,13 +158,13 @@ function cuffTarget(point, shafts, side, wholeTrousers) {
   const blend = Math.min(1, (x - shaft.top + 1.5) / 2.5);
   const scale = radius > 1 ? 1 - blend * (1 - 1 / radius) : 1;
   let newY = cy + (y - cy) * scale, newZ = cz + (z - cz) * scale;
-  if (wholeTrousers) {
+  if (clothClearance) {
     // Overlapping boot plates can taper inside the shaft's elliptical envelope.
     const r = Math.hypot(newY, newZ), h = x + shaft.capDepth;
     if (r > 1 && h < shaft.cap.length) {
       const shell = limbSurfaceRadius(shaft.cap[Math.floor(h)], h, newY / r, newZ / r);
       if (shell > 1.5) {
-        const tuck = Math.min(1, Math.max(shell * 0.4, shell - 2) / r);
+        const tuck = Math.min(1, Math.max(shell * 0.4, shell - clothClearance) / r);
         newY *= tuck;
         newZ *= tuck;
       }
@@ -203,20 +203,34 @@ export function tuckTrouserCuffs(arm, wornAdds, { poseOnly = false, fitSkin = !p
   if (!targets.length) return false;
   const boots = arm.pieces.filter((piece) => footwear.has(piece.slot));
   if (!boots.length) return false;
+  const bootSides = boots.map(piece => {
+    // Both halves of a paired boot can share one slot name. The skin
+    // identifies the actual leg, and a batch spanning both serves both shafts.
+    const sides = new Set((piece.batch?.skin?.bones ?? []).flatMap(b =>
+      /^bip01 ([lr]) (?:calf|foot|toe)/i.exec(b.name ?? '')?.[1]?.toLowerCase() ?? []));
+    if (!sides.size) {
+      const side = equipmentBoneSide(piece.slot);
+      if (side) sides.add(side[0]);
+    }
+    return { piece, sides };
+  });
   const wholeSlots = new Set(wornAdds.filter(row => row.wholeTrousers).map(row => row.slot));
   const bone = (name) => arm.mats.get(arm.skeleton.byName.get(name));
   const shafts = ['l', 'r'].flatMap((side) => {
     const calf = bone(`bip01 ${side} calf`), foot = bone(`bip01 ${side} foot`);
-    const opposite = side === 'l' ? 'right ' : 'left ';
-    const shaft = calf && foot && bootShaft(boots.filter(piece => !piece.slot.startsWith(opposite)), calf, foot, wholeSlots.size > 0);
+    const localBoots = bootSides.filter(row => !row.sides.size || row.sides.has(side)).map(row => row.piece);
+    const shaft = calf && foot && bootShaft(localBoots, calf, foot, trousers.size > 0);
     return shaft ? [{ ...shaft, side: side === 'l' ? -1 : 1 }] : [];
   });
   if (!shafts.length) return false;
   let fitted = false;
   for (const piece of targets) {
     const sides = legSides(piece);
-    const whole = wholeSlots.has(piece.slot);
-    fitted = moveVertices(arm, piece, (point, v) => cuffTarget(point, shafts, Math.sign(sides?.[v] ?? 0), whole), poseOnly) || fitted;
+    const side = equipmentBoneSide(piece.bodySection ?? piece.slot);
+    const attachedSide = side === 'left' ? -1 : side === 'right' ? 1 : 0;
+    const clothClearance = wholeSlots.has(piece.slot) ? 2 : trousers.has(piece.slot) ? 0.65 : 0;
+    fitted = moveVertices(arm, piece, (point, v) => cuffTarget(point, shafts,
+      Math.sign(sides?.[v] ?? 0) || attachedSide, clothClearance), poseOnly) || fitted;
   }
   return fitted;
 }

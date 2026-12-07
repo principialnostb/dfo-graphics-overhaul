@@ -709,6 +709,10 @@ export function createHorseCartPool({
     if (!view) return;
     const walk = _walkReady;
     const c = look && ensureHorseLook(look) ? horseLookCode(horseLookOfCode(look)) : 0;   // COATS1: the look's pictures, the bay's until they are up
+    const visual = b.horseVisual ??= { yaw: 0, look: 0, scale: 1 };
+    visual.yaw = Math.atan2(horse.forward[0], horse.forward[2]);
+    visual.look = look;
+    visual.scale = g;
     b.record = walk ? horseWalkRecord(view.view, horse.frame, c) : horseStillRecord(view.view, c);
     const h = walk ? HORSE_WALK_BILLBOARD_HEIGHT : HORSE_BILLBOARD_HEIGHT;
     b.size = { w: (view.flip ? -HORSE_BILLBOARD_WIDTH : HORSE_BILLBOARD_WIDTH) * g, h: h * g };
