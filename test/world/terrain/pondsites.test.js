@@ -12,13 +12,13 @@ import { createLookupTable, setLocationTiles, getLocationTerrainTileOrigin } fro
 import { convertTile, buildTerrainIndices } from '../../../src/world/terrain/terrainSurface.js';
 import { groundKindsOf } from '../../../src/world/terrain/groundEdge.js';
 import { clearPondBank, pondSites } from '../../../src/world/water/pondSites.js';
-import { exteriorSurfaces, ON_EXTERIOR_WATER } from '../../../src/player/exteriorSurface.js';
 import { restorePondCrossings } from '../../../src/world/water/pondCrossings.js';
 import { PondHouseBank } from '../../../src/world/water/pondHouseBank.js';
 import { pondBuildingAt } from '../../../src/world/water/pondBuildings.js';
 import { quarterOf } from '../../../src/ui/town/townQuarters.js';
 import { buildWaterIndices, WATER_LIFT } from '../../../src/render/waterSurface.js';
-import { pondPuddleContact, pondClutterGroups, pondColumnAt, pondColumnReader, pondTerrain } from '../../../src/world/water/pondTerrain.js';
+import { exteriorSurfaces, ON_EXTERIOR_WATER } from '../../../src/player/exteriorSurface.js';
+import { bindPondMovement, pondPuddleContact, pondClutterGroups, pondColumnAt, pondColumnReader, pondTerrain } from '../../../src/world/water/pondTerrain.js';
 import { TILE_UNITS } from '../../../src/world/water/waterBed.js';
 import { MAX_TERRAIN_HEIGHT, STREAMING_TERRAIN_SCALE } from '../../../src/world/terrain/terrainSampler.js';
 
@@ -55,7 +55,7 @@ test('a pond needs a coherent closed shore and a flat datum', () => {
   }
 });
 
-test('a sloping dry bank keeps its original triangles and the drawn water stays level', () => {
+test('a sloping dry bank keeps its original triangles while the water and the walker share one horizontal level', () => {
   const { bytes, sheet } = fixture();
   const samples = new Float32Array(grid ** 2);
   sheet[(22 * grid + 20) * 3 + 1] = 538;
@@ -77,6 +77,9 @@ test('a sloping dry bank keeps its original triangles and the drawn water stays 
     assert.ok(floor <= far.grade + .001);
     if (floor < water) entered = true;
     else assert.equal(entered, false, 'the approach descends continuously through the waterline');
+    const pond = { waterY: water, floorY: floor, feetY: floor };
+    const contact = exteriorSurfaces({ pond, probe: { hit: true, terrain: true } });
+    assert.equal(contact.water !== ON_EXTERIOR_WATER.None, floor < water);
   }
   assert.equal(entered, true);
 });
@@ -154,7 +157,7 @@ test('a bank wraps an exposed diagonal wall and rejoins the original bed', () =>
   assert.deepEqual(bytes, before);
 });
 
-test('a painted and a baked street through a pond yield their wet tiles to the drawn shoreline', () => {
+test('a painted and a baked street through a pond yield their wet tiles to the bed and the raw gameplay map', () => {
   for (const baked of [false, true]) {
     const { bytes, paths } = fixture();
     const raw = Uint8Array.from(bytes, b => b === 0 ? 255 : (b >> 2) | ((b & 3) << 6));
@@ -277,7 +280,7 @@ test('Helbenar builds a submerged floor and a water sheet in all seven authored 
   assert.equal(bed.pondFloor(68.5 * TILE_UNITS, 62.5 * TILE_UNITS), null);
 });
 
-test('the painted puddle mask follows the visible artwork', () => {
+test('a painted puddle only wets the part of the tile covered by its artwork, with the terrain underfoot', () => {
   const mask = { width: 2, height: 1, colors: Uint32Array.of(0xff112233, 0x00112233) };
   const layers = []; layers[23] = mask;
   const pixel = { tilemap: [23], tilemapBytes: [23 << 2], _bed: { pondFloor: () => null }, groundArchive: 1 };
@@ -285,22 +288,28 @@ test('the painted puddle mask follows the visible artwork', () => {
     const sample = { tile: 23, feet: [x, .5] };
     const paintedWet = pondPuddleContact(sample, () => ({ entry: pixel }), [0, 0, 0], new Map([[1, layers]]));
     assert.equal(paintedWet, wet);
-
+    for (const terrain of [true, false]) {
+      const result = exteriorSurfaces({ rawTile: sample.tile, feet: sample.feet, paintedWet, probe: { hit: true, terrain } });
+      assert.equal(result.water, wet && terrain ? ON_EXTERIOR_WATER.WaterWalking : ON_EXTERIOR_WATER.None);
+    }
   }
 });
 
-test('a fence follows its planned edge and the rendered water starts past the fitted bank', () => {
+test('a fence follows its planned edge and a walker only encounters water past the fitted bank', () => {
   const { bytes, sheet } = fixture(), bank = new PondHouseBank();
   const x = 22 * TILE_UNITS, z = 22 * TILE_UNITS;
   bank.addFences({ W: 1, fences: [{ inner: 0, dir: 1 }] }, [x, 540, z], () => 0, bytes, () => ({ floor: 538.45, grade: 540 }));
   const bed = { sheet, depths: new Float32Array(grid ** 2), sheetDepths: new Float32Array(grid ** 2) };
   pondTerrain({ createTerrainSurface() {} }, 1800, -400, bytes, bed, sheet, new Float32Array(sheet.length), buildTerrainIndices(), null, true, null, bank);
-  const locate = (lx, lz) => ({ entry: { _bed: bed }, lx, lz, baseY: 0 });
+  const collider = {}, player = { pos: [x, 540, z + .8], waterWalking: true };
+  bindPondMovement(collider, player, (lx, lz) => ({ entry: { _bed: bed }, lx, lz, baseY: 0 }));
   assert.equal(bed.pondFloor(x, z + .8), 540);
-  const inside = [x + 3.2, bed.pondFloor(x + 3.2, z + .8), z + .8];
-  const column = pondColumnAt(locate, inside);
-  assert.equal(column.waterY, bed.pondWaterAt(inside[0], inside[2]));
-  assert.ok(column.waterY - column.floorY > .5);
+  assert.equal(collider.waterWalkFloor(player.pos), undefined);
+  assert.equal(collider.wadingDepth(player.pos), 0);
+  player.pos[0] += 3.2;
+  player.pos[1] = bed.pondFloor(player.pos[0], player.pos[2]);
+  assert.equal(collider.waterWalkFloor(player.pos), bed.pondWaterAt(player.pos[0], player.pos[2]));
+  assert.ok(collider.wadingDepth(player.pos) > .5);
   const fence = new PondHouseBank(), bounds = [-.18, -.95, -1.2, .18, .8, 2];
   // A quarter-turned 41207, its single post at one end and the next section at the other.
   const transform = [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, x, 540.85, z, 1];
