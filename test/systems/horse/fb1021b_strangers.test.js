@@ -67,14 +67,20 @@ test('classic horse flats are replaced at all placements in a grouped billboard 
   Object.assign(r, { gl: { canvas }, _camPos: EYE, _proj: proj, _view: LOOK_NZ });
   await rigOn(r, ({ renderer, ...opts }) => horseRigFor(renderer, opts));
   const horses = { archive: 201, record: 1, origin: [0, 0, -6] };
+  const modHorse = { archive: 10010, record: 51, origin: [0, 0, -6] };
+  const oldModHorse = { archive: 1010, record: 52, origin: [0, 0, -6] };
+  const stableHorse = { archive: 'hcc', record: 'h0', origin: [0, 0, -6], horseVisual: { yaw: 1, look: 210 } };
   const otherAnimal = { archive: 201, record: 2 };
+  const modCow = { archive: 10010, record: 18 };
+  const modBatches = [modHorse, oldModHorse, stableHorse];
+  for (const batch of [...modBatches, modCow]) rememberHorseBillboard(batch, [[0, 0, 0]]);
   rememberHorseBillboard(horses, [[-1, 0, 0], [1, 0, 0]]);
   rememberHorseBillboard(otherAnimal, [[0, 0, -6]]);
   r.log.length = 0;
-  assert.deepEqual(drawHorseBillboards(r, [horses, otherAnimal]), [otherAnimal]);
-  assert.equal(r.log.filter(entry => entry.drawn).length, 2);
+  assert.deepEqual(drawHorseBillboards(r, [horses, ...modBatches, otherAnimal, modCow]), [otherAnimal, modCow]);
+  assert.equal(r.log.filter(entry => entry.drawn).length, 5);
   const meshes = meshesInOrder(r);
-  releaseHorseBillboard(horses);
+  for (const batch of [horses, ...modBatches]) releaseHorseBillboard(batch);
   assert.ok(meshes.every(mesh => !mesh.skin.tex));
 });
 

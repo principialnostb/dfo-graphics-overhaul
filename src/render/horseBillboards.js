@@ -14,7 +14,8 @@ export function releaseHorseBillboard(batch) {
 
 /** Keep placements for classic horse flats, including grouped room and dungeon flats. */
 export function rememberHorseBillboard(batch, centers, count = centers.length) {
-  if (!isStandingHorseFlat(batch.archive, batch.record)) return;
+  const hcc = batch.archive === 'hcc' && /^(?:h\d+|w\d+#\d+)(?:~\d+)?$/.test(batch.record);
+  if (!hcc && !isStandingHorseFlat(batch.archive, batch.record)) return;
   const prior = placements.get(batch);
   if (prior?.horses.length === count) {
     for (let i = 0; i < count; i++) prior.horses[i].base = [...centers[i]];
@@ -23,6 +24,7 @@ export function rememberHorseBillboard(batch, centers, count = centers.length) {
   releaseHorseBillboard(batch);
   placements.set(batch, {
     rig: null,
+    hcc,
     horses: centers.slice(0, count).map((base, i) => ({
       base: [...base], at: [0, 0, 0], scale: batch._scales?.[i] ?? 1, horse: null, stamp: 0,
     })),
@@ -48,9 +50,12 @@ export function drawHorseBillboards(renderer, batches) {
     }
     remaining ??= batches.slice(0, i);
     const origin = batch.origin ?? originZero;
+    const hint = entry.hcc ? batch.horseVisual : null;
+    const dyedLook = entry.hcc ? Number(String(batch.record).split('~')[1]) : 0;
     for (const p of entry.horses) {
       for (let axis = 0; axis < 3; axis++) p.at[axis] = p.base[axis] + origin[axis];
-      if (outOfView([p.at[0], p.at[1] + p.scale, p.at[2]], 2 * p.scale, view, proj)) continue;
+      const scale = hint?.scale ?? p.scale;
+      if (outOfView([p.at[0], p.at[1] + scale, p.at[2]], 2 * scale, view, proj)) continue;
       if (!p.horse) {
         const key = p.at.map(v => Math.round(v * 100)).join(',');
         p.horse = rig.horse(standingHorseSeed(key));
@@ -59,8 +64,10 @@ export function drawHorseBillboards(renderer, batches) {
       }
       const dt = Math.min(.1, (now - p.stamp) / 1000);
       p.stamp = now;
-      rig.step(p.horse, { feet: p.at, yaw: p.yaw, speed: 0, dt, look: p.look });
-      if (p.scale !== 1) rig.place(p.horse, p.at, p.yaw, p.scale);
+      const yaw = hint?.yaw ?? p.yaw;
+      const look = hint?.look ?? (dyedLook || p.look);
+      rig.step(p.horse, { feet: p.at, yaw, speed: 0, dt, look });
+      if (scale !== 1) rig.place(p.horse, p.at, yaw, scale);
       rig.draw(p.horse, renderer.gl.canvas, { proj, view, eye });
     }
   }

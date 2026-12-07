@@ -664,8 +664,11 @@ const SINK_SLACK = 0.15;
 
 /** COATS3D: the host's renderer, once - the 3D horse rig's (world/horseRig.js horseRigFor) - and its bake asked for. */
 export function mwViewAttachHorse(renderer) {
-  if (!renderer || horseRig) return;
-  horseRig = horseRigFor(renderer);
+  if (!renderer) return;
+  const next = horseRigFor(renderer);
+  if (horseRig === next) return;
+  dropOwnHorse();
+  horseRig = next;
   horseRig.load();
 }
 

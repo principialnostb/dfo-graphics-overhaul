@@ -2314,6 +2314,18 @@ test('an empty trouser knee slot retains skin unless a whole trouser mesh covers
   assert.ok(!shadows('cmsc/t/war_misc_trsr03e.nif', () => false).includes('knee:right'));
 });
 
+test('worn gloves retain their camera-specific BODY mesh alongside the world mesh', () => {
+  const { adds } = composeWornArmor({
+    pieces: [{ kind: 'armor', templateIndex: ARMOR_ENUM.Gauntlets, material: ARMOR_MATERIAL.Leather }],
+    armors: [{ id: 'netch_leather_gauntlet_right',
+      parts: [{ part: ARMO_PART.findIndex(row => row.name === 'right hand'), male: 'netch_hand' }] }],
+    clothes: [],
+    bodyPool: [{ id: 'netch_hand', model: 'world.nif' }, { id: 'netch_hand.1st', model: 'camera.nif' }],
+  });
+  assert.equal(adds[0]?.model, 'world.nif');
+  assert.equal(fpWornAdds(adds)[0]?.firstPersonModel, 'camera.nif');
+});
+
 test('MW-D31: the first person wears gauntlets, sleeves and the shield - never a helmet in your face', () => {
   const adds = [
     { slot: 'right hand (iron_gauntlet)', bones: ['right hand'], model: 'g.nif', recordId: 'b_gr' },

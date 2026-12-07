@@ -81,6 +81,31 @@ export function thumbCentres(batch, pose) {
   return out;
 }
 
+export function gloveThumbMoves(batches, reference, pose) {
+  const bareCentres = thumbCentres(reference, pose);
+  const samples = new Map();
+  for (const batch of batches) {
+    for (const [bone, centre] of thumbCentres(batch, pose)) {
+      const sample = samples.get(bone) ?? [0, 0, 0];
+      sample[0] += centre[1];
+      sample[1] += centre[2];
+      sample[2]++;
+      samples.set(bone, sample);
+    }
+  }
+  const moves = new Map();
+  for (const [bone, [sumY, sumZ, count]] of samples) {
+    const bare = bareCentres.get(bone);
+    if (!bare) continue;
+    // Keep length and thickness. All materials sharing the joint receive
+    // the same correction, even when the thumb and palm are separate meshes.
+    const y = bare[1] - sumY / count, z = bare[2] - sumZ / count;
+    const blend = Math.min(1, 0.6 / (Math.hypot(y, z) || 1));
+    moves.set(bone, [0, y * blend, z * blend]);
+  }
+  return moves;
+}
+
 /** THE MOVES: per thumb bone, how far `hand`'s flesh centre stands from `reference`'s, in the bone's frame - never out
  *  along the bone (x), so the thumb is not made longer. Map(bone name -> [x, y, z]); empty when they share no bone. */
 export function thumbMoves(hand, reference, pose) {
@@ -125,7 +150,7 @@ export const FIST_GROUP = 'idlehh';
  * both bound here and never drawn, in `fist` ({ tracks, sampleTrack, time, accumRoot }: the fists' stance's first
  * frame). Answers createThumbFist over the pieces it moved, or null.
  */
-export function prepareThumbFist(arm, { referenceBytes, handBytes, fist }) {
+export function prepareThumbFist(arm, { referenceBytes, handBytes, gloveSlots = new Set(), fist }) {
   if (!arm?.ok || !referenceBytes || !fist?.tracks) return null;
   const fns = arm.fns, skeleton = arm.skeleton;
   const bound = (bytes) => {
@@ -140,15 +165,19 @@ export function prepareThumbFist(arm, { referenceBytes, handBytes, fist }) {
   const at = { skeleton, pose, mats: fns.skelMats(skeleton, pose, GRAPH_ROOT), skinBatch: fns.skinBatch };
   const sideOf = (p) => (/left/i.test(`${p.bodySection ?? ''} ${p.bone ?? ''} ${p.batch?.name ?? ''}`) ? 'left' : 'right');
   const targets = arm.pieces.filter((p) => p.kind === 'skinned'
-    && ((p.slot === 'betterBodies' && /^hand:/.test(p.bodySection ?? '')) || p.cuffFit === 'hand'));
+    && ((p.slot === 'betterBodies' && /^hand:/.test(p.bodySection ?? '')) || p.cuffFit === 'hand' ||
+      gloveSlots.has(p.slot) && p.cuffFit !== 'cuff'));
   const fitted = [];
   for (const side of ['left', 'right']) {
     const ref = refs.find((p) => sideOf(p) === side);
     const own = hands.find((p) => sideOf(p) === side) ?? targets.find((p) => p.slot === 'betterBodies' && sideOf(p) === side);
-    if (!ref || !own) continue;
-    const moves = thumbMoves(own.batch, ref.batch, at);
-    for (const p of targets.filter((q) => sideOf(q) === side)) {
-      const positions = movedThumb(p.batch, moves, at);
+    if (!ref) continue;
+    const onSide = targets.filter(q => sideOf(q) === side);
+    const native = onSide.filter(p => gloveSlots.has(p.slot) && p.cuffFit !== 'hand');
+    const nativeMoves = native.length ? gloveThumbMoves(native.map(p => p.batch), ref.batch, at) : null;
+    const moves = own && thumbMoves(own.batch, ref.batch, at);
+    for (const p of onSide) {
+      const positions = movedThumb(p.batch, native.includes(p) ? nativeMoves : moves, at);
       if (positions) { p.fistPositions = positions; fitted.push(p); }
     }
   }

@@ -25,6 +25,7 @@
 //    (`standingHorseYaw` - a billboard has none, and a town of horses all facing one way reads as a sprite's lie).
 //
 // Not a DFU member: Daggerfall's horse is a sprite. Ledger A (COATS3D).
+import { DET_OLD_ARCHIVES, DET_TOWN_FLATS } from './detStandIns.js';
 import { poseWhereSeen } from './horseView.js'; // HORSE-VIEW II: the pool's law
 import { lensOf } from '../net/peer/peerBodies.js';
 import { ANIMALS_ARCHIVE, ANIMAL_SOUND_BY_RECORD, SOUND } from '../systems/soundClips.js';
@@ -38,8 +39,12 @@ export const STANDING_HORSE_HOLD = 1.15;
 
 /** Is this flat one of Daggerfall's town horses - TEXTURE.201 by the records RMBLayout's animal sound names a horse
  *  (AddAnimalAudioSource's table, soundClips.js ANIMAL_SOUND_BY_RECORD)? */
-export const isStandingHorseFlat = (archive, record) =>
-  archive === ANIMALS_ARCHIVE && ANIMAL_SOUND_BY_RECORD[record] === SOUND.AnimalHorse;
+export function isStandingHorseFlat(archive, record) {
+  const donor = DET_TOWN_FLATS[DET_OLD_ARCHIVES[archive] ?? archive]?.[record];
+  const animalArchive = donor?.[0] ?? archive;
+  const animalRecord = donor?.[1] ?? record;
+  return animalArchive === ANIMALS_ARCHIVE && ANIMAL_SOUND_BY_RECORD[animalRecord] === SOUND.AnimalHorse;
+}
 
 /** FNV-1a over a key's text, as an unsigned 32-bit number. */
 function hashOf(key) {

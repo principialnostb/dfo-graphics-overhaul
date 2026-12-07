@@ -4705,6 +4705,8 @@ export async function buildFpArm({
     // MW-STEEL4: the steel gauntlets ship skinned to the arm's own bones, as a retail gauntlet does, so the first
     // person binds them by those bones' names like any other add - nothing of the third person is read for them.
     const fpAdds = measureWorldHands ? [] : werewolf ? firstPersonPartGroup(robe, parts, female).adds : fpWornAdds(worn.adds);
+    const hasFirstPersonAsset = archiveHas(archives);
+    const firstPersonModelOf = add => add.firstPersonModel && hasFirstPersonAsset(`meshes/${add.firstPersonModel}`) ? add.firstPersonModel : add.model;
     // MW-LOAD: ONE ROUND OF RANGED READS, concurrent, for every
     // synchronous read in the rest of this build - the first-person
     // skin parts (the fpRows loop), the worn adds the fp camera keeps
@@ -4714,7 +4716,7 @@ export async function buildFpArm({
     // sequence is forty round trips; forty at once is one wait.
     await loadFromArchives(archives, [
       ...fpRows.map((w) => w.path),
-      ...fpAdds.map((add) => `meshes/${add.model}`),
+      ...fpAdds.map((add) => `meshes/${firstPersonModelOf(add)}`),
       ...weaponPartPaths({ weapon, hasAmmo, allWeapons, has: archiveHas(archives) }),   // MW-D50
       ...(offWeapon ? weaponPartPaths({ weapon: offWeapon, allWeapons, has: archiveHas(archives) }) : []),   // TWO-HANDS AUDIT 2: the left hand's, bound below on both rigs
       ...torchPartPaths({ torch, allLights, has: archiveHas(archives) }),   // MW-D51
@@ -4733,7 +4735,7 @@ export async function buildFpArm({
     missing.push(...worn.notes);
     const useGloveDonor = firstPersonHandsSettingEnabled() && robertIronGauntletFirstPersonUrl;
     for (const add of fpAdds) {
-      const path = `meshes/${add.model}`;
+      const path = `meshes/${firstPersonModelOf(add)}`;
       const arc = find(path);
       if (!arc) { missing.push(`${add.slot}: ${path} is not in your archives`); continue; }
       const original = {
@@ -4790,6 +4792,15 @@ export async function buildFpArm({
     const arm = await assembleFirstPersonArm({ skeletonBytes, parts: partBytes, parseNif: parseNifOnce, offWeaponBone: true, measurement: measureWorldHands });   // MWNPC3: one parse a mesh, every body; TWO-HANDS AUDIT: the left hand's weapon bone
     if (arm.ok && !measureWorldHands && !werewolf) {
       const liveSlots = new Set(arm.pieces.map(piece => piece.slot));
+      const unresolved = fpAdds.filter(add => !liveSlots.has(add.slot) && firstPersonModelOf(add) !== add.model);
+      if (unresolved.length) {
+        await loadFromArchives(archives, unresolved.map(add => `meshes/${add.model}`), urgent);
+        for (const add of unresolved) {
+          const path = `meshes/${add.model}`, archive = find(path);
+          if (archive) bindPartsInto(arm, [{ ...add, model: path, bytes: nifBytes(archive, path), armClothingOnly: add.fitBothSides }]);
+        }
+        for (const piece of arm.pieces) liveSlots.add(piece.slot);
+      }
       const missingHands = new Set(fpAdds.filter(add => /^(left|right) hand$/.test(add.partName) && !liveSlots.has(add.slot))
         .map(add => 'hand:' + add.partName.split(' ')[0]));
       if (missingHands.size) {
@@ -4800,8 +4811,8 @@ export async function buildFpArm({
           const archive = find(row.path);
           if (archive && row.bones.length) bindPartsInto(arm, [{ ...row, bytes: nifBytes(archive, row.path) }]);
         }
-        poseAssembly(arm);
       }
+      if (unresolved.length || missingHands.size) poseAssembly(arm);
       bakeArmClothingFit(arm, fpAdds);
     }
     // Do not silently claim the Better Bodies integration succeeded merely because
@@ -5024,7 +5035,8 @@ export async function buildFpArm({
     for (const so of sources) so.accumRoot = accumRoot;
     // THUMB-FIST: the clenched fist's thumb laid on Better Bodies', fitted in the fists' stance's first frame
     const fistPick = thumbReference ? pickAnimSource(sources, FIST_GROUP, resetClip) : null;
-    const thumbFist = fistPick ? prepareThumbFist(arm, { referenceBytes: thumbReference, handBytes: betterBodiesFpHands?.bytes,
+    const gloveSlots = new Set(fpAdds.filter(isRobertGauntletFirstPersonAdd).map(row => row.slot));
+    const thumbFist = fistPick ? prepareThumbFist(arm, { referenceBytes: thumbReference, handBytes: betterBodiesFpHands?.bytes, gloveSlots,
       fist: { tracks: fistPick.source.trackMap, sampleTrack, time: fistPick.state.startTime, accumRoot } }) : null;
     const poseAt = (t) => poseAssembly(arm, { tracks, sampleTrack, time: t, accumRoot });
     // PX27 (Mac: the full arms do not show on a swing or a bow): THE
